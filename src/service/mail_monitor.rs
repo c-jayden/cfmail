@@ -154,65 +154,62 @@ impl<'a> MailMonitor<'a> {
         })
     }
 
-    /// 从文本中提取验证码
+    /// 从文本中提取验证码 - 优化版本
     fn extract_code_from_text(&self, text: &str, regex: &Regex) -> Option<String> {
-        // 针对"Enter the code XXX"或"code below: XXX"这类格式的特殊处理
-        let special_patterns = [
-            // "Enter the code 123456"格式
-            r"(?i)Enter the code[^0-9]*?([0-9]{4,8})\b",
-            // "The verification code is 123456"格式
-            r"(?i)verification code[^0-9]*?([0-9]{4,8})\b",
-            // "Your code is 123456"格式
-            r"(?i)your code[^0-9]*?([0-9]{4,8})\b",
-            // "Code: 123456"格式
-            r"(?i)code[^0-9]*?([0-9]{4,8})\b",
-            // 纯数字块 - 通常邮件中单独一行的数字很可能是验证码
-            r"(?m)^[ \t]*([0-9]{4,8})[ \t]*$",
+        // 智能验证码提取模式 - 按优先级排序
+        let smart_patterns = [
+            // 高优先级：明确的验证码标识
+            r"(?i)(?:verification|verify|auth|confirm|security)\s*code[:\s]*([A-Za-z0-9]{4,8})\b",
+            r"(?i)(?:enter|use|input)\s*(?:the\s*)?code[:\s]*([A-Za-z0-9]{4,8})\b",
+            r"(?i)your\s*(?:verification\s*)?code[:\s]*([A-Za-z0-9]{4,8})\b",
+            // 中优先级：常见格式
+            r"(?i)code[:\s]*([A-Za-z0-9]{4,8})\b",
+            r"(?i)(?:pin|otp|token)[:\s]*([A-Za-z0-9]{4,8})\b",
+            // 低优先级：独立数字块（避免误匹配年份等）
+            r"(?m)^[\s]*([0-9]{4,8})[\s]*$",
         ];
 
-        // 先尝试用特殊模式匹配
-        for pattern in special_patterns {
+        // 按优先级尝试匹配
+        for pattern in &smart_patterns {
             if let Ok(re) = Regex::new(pattern) {
                 if let Some(caps) = re.captures(text) {
                     if let Some(m) = caps.get(1) {
-                        return Some(m.as_str().to_string());
+                        let code = m.as_str();
+                        // 过滤明显不是验证码的数字（如年份）
+                        if !self.is_likely_year_or_date(code) {
+                            return Some(code.to_string());
+                        }
                     }
                 }
             }
         }
 
-        // 改进匹配逻辑，避免匹配到年份或其他非验证码数字
-        // 1. 优先查找验证码标记后的数字
-        let code_markers = [
-            translate("code_markers.verification_code"),
-            translate("code_markers.code"),
-            translate("code_markers.password"),
-            translate("code_markers.check_code"),
-            translate("code_markers.dynamic_code"),
-            translate("code_markers.token"),
-            translate("code_markers.code"),
-            translate("code_markers.verification_token"),
-            translate("code_markers.dynamic_password"),
-            translate("code_markers.verification"),
-            "verification".to_string(),
-        ];
-
-        // 先尝试查找带有常见提示词的验证码
-        for marker in &code_markers {
-            let marker_regex = format!(r"{}[\s:：]*([0-9A-Za-z]{{4,8}})", regex::escape(marker));
-            if let Ok(r) = Regex::new(&marker_regex) {
-                if let Some(caps) = r.captures(text) {
-                    if let Some(m) = caps.get(1) {
-                        return Some(m.as_str().to_string());
-                    }
+        // 最后使用用户指定的正则表达式
+        if let Some(caps) = regex.captures(text) {
+            if let Some(m) = caps.get(0) {
+                let code = m.as_str();
+                if !self.is_likely_year_or_date(code) {
+                    return Some(code.to_string());
                 }
             }
         }
 
-        // 如果没找到带标记的验证码，再使用通用模式查找
-        regex
-            .captures(text)
-            .and_then(|cap| cap.get(1).map(|m| m.as_str().to_string()))
+        None
+    }
+
+    /// 判断是否可能是年份或日期（避免误匹配）
+    fn is_likely_year_or_date(&self, code: &str) -> bool {
+        if let Ok(num) = code.parse::<u32>() {
+            // 避免匹配年份 (1900-2100)
+            if code.len() == 4 && (1900..=2100).contains(&num) {
+                return true;
+            }
+            // 避免匹配日期格式的数字
+            if code.len() == 8 && num > 19000000 && num < 21000000 {
+                return true;
+            }
+        }
+        false
     }
 
     /// 从邮件中提取验证码
@@ -295,103 +292,48 @@ impl<'a> MailMonitor<'a> {
         translate("errors.no_subject")
     }
 
-    /// 获取发件人
+    /// 获取发件人 - 优化版本，移除调试输出
     fn get_message_sender(&self, message: &Message) -> String {
-        // 尝试使用 mail_parser API 获取发件人
-        // 1. 尝试通过 from 方法获取
-        let from_value = message.from();
-        if let Some(from_text) = from_value.as_text_ref() {
-            println!(
-                "{}",
-                translate_args("debug.from_method_success", &[("text", from_text)])
-            );
-            // 尝试解析复杂的发件人格式
-            if let Some(email_start) = from_text.find('<') {
-                if let Some(email_end) = from_text.find('>') {
-                    if email_start < email_end {
-                        let name = from_text[0..email_start].trim();
-                        let email = &from_text[email_start + 1..email_end];
-                        if !name.is_empty() && !email.is_empty() {
-                            return format!("{} <{}>", name, email);
-                        } else if !email.is_empty() {
-                            return format!("<{}>", email);
-                        } else if !name.is_empty() {
-                            return name.to_string();
-                        }
-                    }
-                }
-            }
-            return from_text.to_string();
-        } else {
-            println!("{}", translate("debug.from_method_no_text"));
+        // 1. 尝试通过 mail_parser API 获取发件人
+        if let Some(from_text) = message.from().as_text_ref() {
+            return self.parse_sender_format(from_text);
         }
 
-        // 2. 直接尝试查找From头部
-        println!("{}", translate("debug.find_from_header"));
+        // 2. 直接查找From头部
         for header in message.headers() {
-            println!(
-                "{}",
-                translate_args("debug.check_header", &[("name", header.name())])
-            );
             if header.name().eq_ignore_ascii_case("from") {
-                println!("{}", translate("debug.found_from_header"));
-                let value = header.value();
-                println!(
-                    "{}",
-                    translate_args(
-                        "debug.from_header_value_type",
-                        &[("type", &format!("{:?}", value))]
-                    )
-                );
-                if let Some(from) = value.as_text_ref() {
-                    println!(
-                        "{}",
-                        translate_args("debug.from_text_content", &[("content", from)])
-                    );
-                    // 尝试解析复杂的发件人格式
-                    if let Some(email_start) = from.find('<') {
-                        if let Some(email_end) = from.find('>') {
-                            if email_start < email_end {
-                                let name = from[0..email_start].trim();
-                                let email = &from[email_start + 1..email_end];
-                                if !name.is_empty() && !email.is_empty() {
-                                    return format!("{} <{}>", name, email);
-                                } else if !email.is_empty() {
-                                    return format!("<{}>", email);
-                                } else if !name.is_empty() {
-                                    return name.to_string();
-                                }
-                            }
-                        }
-                    }
-                    return from.to_string();
-                } else {
-                    println!("{}", translate("debug.from_header_no_text"));
+                if let Some(from_text) = header.value().as_text_ref() {
+                    return self.parse_sender_format(from_text);
                 }
-            }
-        }
-
-        // 3. 打印所有可用的头部，以便调试
-        println!("{}", translate("debug.no_valid_from_header"));
-        for header in message.headers() {
-            println!(
-                "{}",
-                translate_args("debug.header_name", &[("name", header.name())])
-            );
-            if let Some(text) = header.value().as_text_ref() {
-                println!(
-                    "{}",
-                    translate_args("debug.header_value", &[("value", text)])
-                );
-            } else {
-                println!("{}", translate("debug.header_no_text"));
             }
         }
 
         translate("errors.unknown_sender")
     }
 
-    /// 等待验证码邮件
+    /// 解析发件人格式（支持 "Name <email>" 和 "email" 格式）
+    fn parse_sender_format(&self, from_text: &str) -> String {
+        // 处理 "Name <email>" 格式
+        if let Some(email_start) = from_text.find('<') {
+            if let Some(email_end) = from_text.find('>') {
+                if email_start < email_end {
+                    let name = from_text[0..email_start].trim();
+                    let email = &from_text[email_start + 1..email_end];
+
+                    if !name.is_empty() && !email.is_empty() {
+                        return format!("{} <{}>", name, email);
+                    } else if !email.is_empty() {
+                        return email.to_string();
+                    }
+                }
+            }
+        }
+
+        // 直接返回原始文本（可能是纯邮箱地址）
+        from_text.trim().to_string()
+    }
+
+    /// 等待验证码邮件 - 优化版本
     pub fn wait_for_code(&self) -> Result<CodeResult> {
         let start_time = std::time::Instant::now();
         let timeout_duration = std::time::Duration::from_secs(self.options.timeout);
@@ -400,32 +342,48 @@ impl<'a> MailMonitor<'a> {
         // 创建正则表达式
         let regex = self.create_regex()?;
 
+        // 构建搜索条件
+        let search_criteria = if let Some(ref sender) = self.options.from_filter {
+            format!("UNSEEN FROM \"{}\"", sender)
+        } else {
+            "UNSEEN".to_string()
+        };
+
+        // 重试计数器
+        let mut retry_count = 0;
+        const MAX_RETRIES: usize = 3;
+
         while start_time.elapsed() < timeout_duration {
             // 连接IMAP服务器
             let mut imap_session = match self.connect_imap() {
                 Ok(session) => session,
                 Err(e) => {
-                    eprintln!("{}: {}", translate("commands.watch.connecting"), e);
-                    std::thread::sleep(poll_interval);
+                    // 连接失败，增加重试计数
+                    retry_count += 1;
+                    if retry_count > MAX_RETRIES {
+                        return Err(anyhow!(translate_args(
+                            "errors.imap_connection_failed_max_retries",
+                            &[("error", &e.to_string())]
+                        )));
+                    }
+
+                    // 指数退避重试
+                    let backoff = std::cmp::min(
+                        poll_interval.saturating_mul(retry_count as u32),
+                        std::time::Duration::from_secs(30),
+                    );
+                    std::thread::sleep(backoff);
                     continue;
                 }
             };
 
-            // 搜索未读邮件
-            let search_criteria = if let Some(ref sender) = self.options.from_filter {
-                let from_message =
-                    translate_args("commands.watch.from_filter", &[("filter", sender)]);
-                println!("{}", from_message);
-                format!("UNSEEN FROM \"{}\"", sender)
-            } else {
-                println!("{}", translate("commands.watch.searching"));
-                "UNSEEN".to_string()
-            };
+            // 连接成功，重置重试计数
+            retry_count = 0;
 
+            // 搜索未读邮件
             let seq_nums = match imap_session.search(&search_criteria) {
                 Ok(nums) => nums,
-                Err(e) => {
-                    eprintln!("{}: {:?}", translate("errors.search_email_failed"), e);
+                Err(_) => {
                     let _ = imap_session.logout();
                     std::thread::sleep(poll_interval);
                     continue;
@@ -441,10 +399,7 @@ impl<'a> MailMonitor<'a> {
                 for seq_num in seq_nums_vec {
                     let fetch_result = match imap_session.fetch(seq_num.to_string(), "RFC822") {
                         Ok(result) => result,
-                        Err(e) => {
-                            eprintln!("{}: {:?}", translate("errors.fetch_content_failed"), e);
-                            continue;
-                        }
+                        Err(_) => continue,
                     };
 
                     for message in fetch_result.iter() {

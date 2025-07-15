@@ -3,7 +3,8 @@ use anyhow::{Context, Result, anyhow};
 use reqwest;
 
 use super::models::{
-    CloudflareResponse, EmailRoute, EmailRouteAction, EmailRouteCreate, EmailRouteMatcher,
+    CloudflareResponse, EmailAliasInfo, EmailRoute, EmailRouteAction, EmailRouteCreate,
+    EmailRouteMatcher,
 };
 
 /// Cloudflare API客户端，用于操作Email Routing服务
@@ -156,8 +157,8 @@ impl CloudflareClient {
         }
     }
 
-    /// 获取已配置的邮箱别名列表
-    pub async fn list_email_routes(&self) -> Result<Vec<String>> {
+    /// 获取已配置的邮箱别名列表（包含状态信息）
+    pub async fn list_email_routes(&self) -> Result<Vec<EmailAliasInfo>> {
         let url = format!(
             "https://api.cloudflare.com/client/v4/zones/{}/email/routing/rules",
             self.zone_id
@@ -201,17 +202,16 @@ impl CloudflareClient {
                     .unwrap_or_default()
                     .into_iter()
                     .filter_map(|route| {
-                        // 使用路由ID和名称(虽然在正常流程中不输出这些调试信息)
-                        if cfg!(debug_assertions) {
-                            println!("处理邮件路由: ID={}, 名称={}", route.id, route.name);
-                        }
-
-                        for matcher in route.matchers {
+                        for matcher in &route.matchers {
                             if matcher.matcher_type == "literal"
                                 && matcher.field.as_deref() == Some("to")
                                 && matcher.value.is_some()
                             {
-                                return matcher.value;
+                                return Some(EmailAliasInfo {
+                                    email: matcher.value.clone().unwrap(),
+                                    enabled: route.enabled,
+                                    id: route.id.clone(),
+                                });
                             }
                         }
                         None
@@ -222,6 +222,12 @@ impl CloudflareClient {
             }
             Err(e) => Err(anyhow!("无法解析Cloudflare响应: {}，原始响应: {}", e, body)),
         }
+    }
+
+    /// 获取已配置的邮箱别名字符串列表（兼容旧接口）
+    pub async fn list_email_aliases(&self) -> Result<Vec<String>> {
+        let alias_infos = self.list_email_routes().await?;
+        Ok(alias_infos.into_iter().map(|info| info.email).collect())
     }
 
     /// 删除指定的邮箱别名路由

@@ -1,3 +1,4 @@
+use crate::api::cloudflare::models::EmailAliasInfo;
 use crate::util::i18n;
 use colored::*;
 use indicatif::{ProgressBar, ProgressStyle};
@@ -42,6 +43,95 @@ pub fn print_message(prefix: &str, message: &str, color: colored::Color) {
     println!("{} {}", prefix.color(color).bold(), message);
 }
 
+/// 打印渐变文本 - 改进的平滑渐变效果
+pub fn print_gradient_text(text: &str, colors: &[colored::Color]) {
+    if colors.is_empty() {
+        println!("{}", text.bright_white());
+        return;
+    }
+
+    if colors.len() == 1 {
+        println!("{}", text.color(colors[0]).bold());
+        return;
+    }
+
+    let chars: Vec<char> = text.chars().collect();
+    let text_len = chars.len();
+
+    if text_len == 0 {
+        return;
+    }
+
+    // 为更平滑的渐变效果，使用更精细的颜色分布
+    let total_segments = colors.len() - 1;
+
+    for (i, &ch) in chars.iter().enumerate() {
+        // 计算当前字符在整个文本中的位置比例
+        let position_ratio = if text_len == 1 {
+            0.0
+        } else {
+            i as f32 / (text_len - 1) as f32
+        };
+
+        // 计算在颜色数组中的位置
+        let color_position = position_ratio * total_segments as f32;
+        let color_index = color_position.floor() as usize;
+
+        // 选择颜色，确保不越界
+        let color = if color_index >= colors.len() - 1 {
+            colors[colors.len() - 1]
+        } else {
+            // 可以在这里实现更复杂的颜色插值，但现在使用简单的选择
+            colors[color_index]
+        };
+
+        print!("{}", ch.to_string().color(color).bold());
+    }
+    println!();
+}
+
+/// 打印渐变线条 - 改进版本
+pub fn print_gradient_line(length: usize, colors: &[colored::Color]) {
+    if colors.is_empty() {
+        println!("{}", "─".repeat(length).bright_white());
+        return;
+    }
+
+    if colors.len() == 1 {
+        println!("{}", "─".repeat(length).color(colors[0]));
+        return;
+    }
+
+    // 使用更现代的线条字符
+    let line_char = "━"; // 更粗的线条字符
+
+    // 为更平滑的渐变效果
+    let total_segments = colors.len() - 1;
+
+    for i in 0..length {
+        // 计算当前位置比例
+        let position_ratio = if length == 1 {
+            0.0
+        } else {
+            i as f32 / (length - 1) as f32
+        };
+
+        // 计算在颜色数组中的位置
+        let color_position = position_ratio * total_segments as f32;
+        let color_index = color_position.floor() as usize;
+
+        // 选择颜色，确保不越界
+        let color = if color_index >= colors.len() - 1 {
+            colors[colors.len() - 1]
+        } else {
+            colors[color_index]
+        };
+
+        print!("{}", line_char.color(color));
+    }
+    println!();
+}
+
 /// 打印成功消息
 pub fn print_success(message: &str) {
     print_message("✓", message, THEME.success);
@@ -71,17 +161,27 @@ pub fn print_title(title: &str) {
     println!("{}\n", divider.color(THEME.primary));
 }
 
-/// 打印带有标题的信息块（简化版）
+/// 打印带有标题的信息块 - 现代化版本
 pub fn print_card(title: &str, content: &str) {
-    // 使用标题
-    print_section_title(title);
+    // 更好的间距
+    println!();
 
-    // 打印内容（每行缩进两个空格）
+    // 现代化的卡片设计，使用更好的颜色组合
+    print_gradient_text(
+        &format!("📋 {}", title),
+        &[colored::Color::BrightGreen, colored::Color::BrightCyan],
+    );
+
+    // 内容区域，更好的缩进和颜色
+    println!();
     for line in content.lines() {
-        println!("  {}", line);
+        if line.trim().is_empty() {
+            println!();
+        } else {
+            println!("    {}", line.bright_white().bold());
+        }
     }
 
-    // 添加一行空行作为分隔
     println!();
 }
 
@@ -117,37 +217,58 @@ pub fn spinner_error(spinner: &ProgressBar, message: &str) {
     println!("{} {}", "✗".red().bold(), message);
 }
 
-/// 打印应用程序标题
+/// 打印应用程序标题 - 现代化版本
 pub fn print_app_header() {
-    // 使用 ASCII 艺术字体显示 CFMAIL
-    let logo = r#"
-   ______  _________  __  ___   _____  ______
-  / ____/ / ____/   |/  |/  /  /  _/ |/ / __ \
- / /     / /_  / /| / /|_/ /   / / |   / / / /
-/ /___  / __/ / ___ / /  / /  _/ / /   / /_/ /
-\____/ /_/   /_/  |_/_/  /_/  /___//_/|_\____/
-    "#;
-
-    println!("{}", logo.bright_magenta().bold());
     let version = env!("CARGO_PKG_VERSION");
-    println!(
-        "{}",
-        format!("{} v{}", i18n::translate("ui.app_title"), version).bright_cyan()
+    let app_title = i18n::translate("ui.app_title");
+    let app_subtitle = i18n::translate("ui.app_subtitle");
+
+    // 现代化的标题设计，更好的间距
+    println!("\n");
+
+    // 主标题 - 使用更丰富的渐变
+    print_gradient_text(
+        &format!("🚀 {} v{}", app_title, version),
+        &[
+            colored::Color::BrightMagenta,
+            colored::Color::BrightBlue,
+            colored::Color::BrightCyan,
+        ],
     );
-    println!("{}", i18n::translate("ui.app_subtitle").cyan());
-    println!("{}\n", "=".repeat(60).bright_magenta());
+
+    // 副标题 - 稍微淡一些的颜色，添加缩进
+    print_gradient_text(
+        &format!("   {}", app_subtitle),
+        &[colored::Color::Cyan, colored::Color::Blue],
+    );
+
+    // 简洁的分隔线，长度适中
+    println!();
+    print_gradient_line(
+        60,
+        &[colored::Color::BrightMagenta, colored::Color::BrightCyan],
+    );
+    println!();
 }
 
-/// 打印功能模块标题
+/// 打印功能模块标题 - 现代化版本
 pub fn print_module_header(title: &str) {
-    let title_display = format!("【 {} 】", title);
-    let padding = (60 - title_display.len()) / 2;
-    println!(
-        "\n{}{}{}",
-        "=".repeat(padding).bright_cyan(),
-        title_display.bright_white().bold().on_bright_magenta(),
-        "=".repeat(padding).bright_cyan()
+    // 更好的间距
+    println!();
+
+    // 使用简洁的现代设计，更好的图标和颜色
+    print_gradient_text(
+        &format!("▶ {}", title),
+        &[colored::Color::BrightCyan, colored::Color::BrightMagenta],
     );
+
+    // 简洁的下划线，稍微短一些
+    print_gradient_line(
+        title.chars().count() + 2,
+        &[colored::Color::Cyan, colored::Color::Blue],
+    );
+
+    println!();
 }
 
 /// 打印带有进度和状态的列表项
@@ -228,7 +349,7 @@ pub fn print_table<T: ToString>(headers: &[&str], rows: &[Vec<T>]) {
     println!();
 }
 
-/// 打印别名表格
+/// 打印别名表格 - 现代化版本（兼容旧接口）
 pub fn print_aliases_table(aliases: &[String]) {
     if aliases.is_empty() {
         print_warning(&i18n::translate("ui.no_aliases"));
@@ -236,14 +357,20 @@ pub fn print_aliases_table(aliases: &[String]) {
     }
 
     // 创建表格标题
-    print_section_title(&i18n::translate_args(
-        "ui.active_aliases",
-        &[("count", &aliases.len().to_string())],
-    ));
+    print_gradient_text(
+        &i18n::translate_args(
+            "ui.active_aliases",
+            &[("count", &aliases.len().to_string())],
+        ),
+        &[colored::Color::Cyan, colored::Color::Blue],
+    );
 
-    // 创建表格
+    println!();
+
+    // 创建现代化表格
     let mut table = Table::new();
-    table.set_format(*format::consts::FORMAT_BOX_CHARS);
+    // 使用更简洁的边框样式
+    table.set_format(*format::consts::FORMAT_CLEAN);
 
     // 添加标题行
     table.set_titles(Row::new(vec![
@@ -258,6 +385,61 @@ pub fn print_aliases_table(aliases: &[String]) {
             Cell::new(&format!("{}.", i + 1)).style_spec("Fc"),
             Cell::new(alias).style_spec("Fy"),
             Cell::new(&i18n::translate("ui.table.active")).style_spec("Fg"),
+        ]));
+    }
+
+    // 打印表格
+    table.printstd();
+    println!();
+}
+
+/// 打印包含状态的别名表格 - 现代化版本
+pub fn print_aliases_table_with_status(
+    alias_infos: &[crate::api::cloudflare::models::EmailAliasInfo],
+) {
+    if alias_infos.is_empty() {
+        print_warning(&i18n::translate("ui.no_aliases"));
+        return;
+    }
+
+    // 创建表格标题，更好的间距
+    println!();
+    print_gradient_text(
+        &i18n::translate_args(
+            "ui.active_aliases",
+            &[("count", &alias_infos.len().to_string())],
+        ),
+        &[colored::Color::BrightCyan, colored::Color::BrightBlue],
+    );
+
+    println!();
+
+    // 创建现代化表格
+    let mut table = Table::new();
+    // 使用更简洁的样式
+    table.set_format(*format::consts::FORMAT_CLEAN);
+
+    // 添加标题行，使用更好的样式
+    table.set_titles(Row::new(vec![
+        Cell::new(&i18n::translate("ui.table.number")).style_spec("bFc"),
+        Cell::new(&i18n::translate("ui.table.email_alias")).style_spec("bFc"),
+        Cell::new(&i18n::translate("ui.table.status")).style_spec("bFc"),
+    ]));
+
+    // 添加数据行
+    for (i, alias_info) in alias_infos.iter().enumerate() {
+        let status_text = if alias_info.enabled {
+            "✓ Active"
+        } else {
+            "✗ Disabled"
+        };
+
+        let status_style = if alias_info.enabled { "Fg" } else { "Fr" };
+
+        table.add_row(Row::new(vec![
+            Cell::new(&format!("{}.", i + 1)).style_spec("Fc"),
+            Cell::new(&alias_info.email).style_spec("Fy"),
+            Cell::new(status_text).style_spec(status_style),
         ]));
     }
 

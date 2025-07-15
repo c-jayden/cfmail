@@ -1,11 +1,9 @@
 use once_cell::sync::Lazy;
 use serde_json::Value;
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::Read;
-use std::path::Path;
-use std::sync::RwLock;
+
 use rust_embed::RustEmbed;
+use std::sync::RwLock;
 
 #[derive(RustEmbed)]
 #[folder = "locales/"]
@@ -84,7 +82,7 @@ fn load_translations(locale: SupportedLocale) -> Result<(), String> {
             std::str::from_utf8(file.data.as_ref())
                 .map_err(|e| format!("Invalid UTF-8 in locale file {}: {}", file_name, e))?
                 .to_string()
-        },
+        }
         None => return Err(format!("Locale file {} not found", file_name)),
     };
 

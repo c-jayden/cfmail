@@ -12,11 +12,6 @@ use prettytable;
 use service::mail_monitor::{CodeType, MailMonitor, MonitorOptions};
 use std::io::{self, BufRead, Write};
 
-/// 获取根据当前语言设置的命令描述
-fn t(key: &str) -> String {
-    i18n::translate(key)
-}
-
 #[derive(Clone, ValueEnum, Debug)]
 enum CodeTypeArg {
     /// 数字验证码
@@ -219,7 +214,7 @@ async fn main() -> Result<()> {
                     if aliases.is_empty() {
                         ui::print_warning(&i18n::translate("ui.no_aliases"));
                     } else {
-                        ui::print_aliases_table(&aliases);
+                        ui::print_aliases_table_with_status(&aliases);
                     }
                 }
                 Err(e) => {
@@ -253,7 +248,7 @@ async fn main() -> Result<()> {
             // 获取邮箱别名列表
             let spinner = ui::create_spinner(&i18n::translate("ui.fetching_aliases"));
             let cf_client = api::cloudflare::CloudflareClient::new(&cfg);
-            let aliases = match cf_client.list_email_routes().await {
+            let alias_infos = match cf_client.list_email_routes().await {
                 Ok(aliases) => {
                     ui::spinner_success(
                         &spinner,
@@ -273,13 +268,13 @@ async fn main() -> Result<()> {
                 }
             };
 
-            if aliases.is_empty() {
+            if alias_infos.is_empty() {
                 ui::print_warning(&i18n::translate("commands.delete.no_aliases"));
                 return Ok(());
             }
 
             // 显示所有别名列表
-            ui::print_aliases_table(&aliases);
+            ui::print_aliases_table_with_status(&alias_infos);
 
             println!();
             ui::print_info(&i18n::translate("commands.delete.enter_numbers"));
@@ -299,10 +294,10 @@ async fn main() -> Result<()> {
 
             if input.to_lowercase() == "all" {
                 // 全选
-                selected_indices.extend(0..aliases.len());
+                selected_indices.extend(0..alias_infos.len());
                 ui::print_warning(&i18n::translate_args(
                     "commands.delete.selected_all",
-                    &[("count", &aliases.len().to_string())],
+                    &[("count", &alias_infos.len().to_string())],
                 ));
             } else {
                 // 解析用户输入的编号
@@ -310,7 +305,7 @@ async fn main() -> Result<()> {
                     if let Ok(mut num) = num_str.parse::<usize>() {
                         // 用户输入从1开始，但索引从0开始
                         num = num.saturating_sub(1);
-                        if num < aliases.len() {
+                        if num < alias_infos.len() {
                             selected_indices.push(num);
                         } else {
                             ui::print_warning(&i18n::translate_args(
@@ -345,7 +340,7 @@ async fn main() -> Result<()> {
             println!();
             ui::print_info(&i18n::translate("commands.delete.to_be_deleted"));
             for &idx in &selected_indices {
-                println!("  {} {}", "•".yellow(), aliases[idx].cyan());
+                println!("  {} {}", "•".yellow(), alias_infos[idx].email.cyan());
             }
 
             // 确认删除
@@ -368,13 +363,13 @@ async fn main() -> Result<()> {
             let mut failed_aliases = Vec::new();
 
             for &index in &selected_indices {
-                let alias = &aliases[index];
-                match cf_client.delete_email_route(alias).await {
+                let alias_info = &alias_infos[index];
+                match cf_client.delete_email_route(&alias_info.email).await {
                     Ok(_) => {
                         success_count += 1;
                     }
                     Err(e) => {
-                        failed_aliases.push((alias.clone(), e.to_string()));
+                        failed_aliases.push((alias_info.email.clone(), e.to_string()));
                     }
                 }
             }

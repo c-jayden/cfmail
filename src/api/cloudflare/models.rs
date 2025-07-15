@@ -57,11 +57,19 @@ pub struct CloudflareError {
 #[derive(Debug, Deserialize)]
 pub struct EmailRoute {
     #[serde(rename = "id")]
-    #[allow(dead_code)]
     pub id: String,
     #[serde(rename = "matchers")]
     pub matchers: Vec<EmailRouteMatcher>,
     #[serde(rename = "name", default)]
-    #[allow(dead_code)]
     pub name: String,
+    #[serde(rename = "enabled", default)]
+    pub enabled: bool,
+}
+
+// 邮件别名信息（包含状态）
+#[derive(Debug, Clone)]
+pub struct EmailAliasInfo {
+    pub email: String,
+    pub enabled: bool,
+    pub id: String,
 }

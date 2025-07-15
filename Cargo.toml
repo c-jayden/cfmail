@@ -26,15 +26,12 @@ dirs = "5"
 # 命令行美化
 indicatif = "0.17" # 进度条和加载指示器
 colored = "2.1"    # 彩色输出
-dialoguer = "0.11" # 交互式对话
 # 邮件处理
 imap = "2.4"            # IMAP客户端
 native-tls = "0.2"      # TLS支持
 mail-parser = "0.8"     # 邮件解析
 regex = "1.10"          # 正则表达式
 html2text = "0.6"       # HTML转文本
-unicode-width = "0.2.0"
-cli-table = "0.5.0"
 prettytable-rs = "0.10"
 rust-i18n = "2"
 once_cell = "1.18"
