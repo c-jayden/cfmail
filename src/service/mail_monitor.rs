@@ -77,8 +77,10 @@ pub struct CodeResult {
     /// 提取到的验证码
     pub code: String,
     /// 来源邮件标题
+    #[allow(dead_code)]
     pub subject: String,
     /// 发件人
+    #[allow(dead_code)]
     pub from: String,
 }
 

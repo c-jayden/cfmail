@@ -1,57 +1,89 @@
-use crate::api::cloudflare::models::EmailAliasInfo;
 use crate::util::i18n;
-use colored::*;
+use colored::Colorize;
 use indicatif::{ProgressBar, ProgressStyle};
+use owo_colors::OwoColorize;
 use prettytable::{Cell, Row, Table, format};
 use std::time::Duration;
 
-/// 主题颜色设置
+/// 主题颜色设置 - 使用 RGB 元组
 pub struct Theme {
-    pub primary: colored::Color,
-    pub secondary: colored::Color,
-    pub success: colored::Color,
-    pub error: colored::Color,
-    pub warning: colored::Color,
-    pub info: colored::Color,
+    pub primary: (u8, u8, u8),
+    pub success: (u8, u8, u8),
+    pub error: (u8, u8, u8),
+    pub warning: (u8, u8, u8),
+    pub info: (u8, u8, u8),
 }
 
 impl Default for Theme {
     fn default() -> Self {
         Self {
-            primary: colored::Color::Magenta, // 主色调
-            secondary: colored::Color::Cyan,  // 次要色调
-            success: colored::Color::Green,   // 成功
-            error: colored::Color::Red,       // 错误
-            warning: colored::Color::Yellow,  // 警告
-            info: colored::Color::Blue,       // 信息
+            primary: (255, 0, 255), // 洋红色
+            success: (0, 255, 0),   // 绿色
+            error: (255, 0, 0),     // 红色
+            warning: (255, 255, 0), // 黄色
+            info: (0, 0, 255),      // 蓝色
         }
     }
 }
 
 // 全局主题
 static THEME: Theme = Theme {
-    primary: colored::Color::Magenta,
-    secondary: colored::Color::Cyan,
-    success: colored::Color::Green,
-    error: colored::Color::Red,
-    warning: colored::Color::Yellow,
-    info: colored::Color::Blue,
+    primary: (255, 0, 255), // 洋红色
+    success: (0, 255, 0),   // 绿色
+    error: (255, 0, 0),     // 红色
+    warning: (255, 255, 0), // 黄色
+    info: (0, 0, 255),      // 蓝色
 };
 
 /// 打印带有彩色的消息
-pub fn print_message(prefix: &str, message: &str, color: colored::Color) {
-    println!("{} {}", prefix.color(color).bold(), message);
+pub fn print_message(prefix: &str, message: &str, color: (u8, u8, u8)) {
+    println!(
+        "{} {}",
+        prefix.truecolor(color.0, color.1, color.2).bold(),
+        message
+    );
 }
 
-/// 打印渐变文本 - 改进的平滑渐变效果
-pub fn print_gradient_text(text: &str, colors: &[colored::Color]) {
+/// 打印配置项
+pub fn print_config_item(key: &str, value: &str) {
+    println!(
+        "  {}: {}",
+        key.truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+            .bold(),
+        value.bright_white()
+    );
+}
+
+/// 打印配置项（带配置键）
+pub fn print_config_item_with_key(name: &str, value: &str, config_key: &str) {
+    println!(
+        "  {}: {} {}",
+        name.truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+            .bold(),
+        value.bright_white(),
+        format!("({})", config_key).truecolor(100, 100, 100)
+    );
+}
+
+/// 在两个 RGB 颜色之间进行线性插值
+fn interpolate_rgb(color1: (u8, u8, u8), color2: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
+    let t = t.clamp(0.0, 1.0);
+    let r = (color1.0 as f32 * (1.0 - t) + color2.0 as f32 * t) as u8;
+    let g = (color1.1 as f32 * (1.0 - t) + color2.1 as f32 * t) as u8;
+    let b = (color1.2 as f32 * (1.0 - t) + color2.2 as f32 * t) as u8;
+    (r, g, b)
+}
+
+/// 打印渐变文本 - 使用 owo-colors 实现平滑渐变
+pub fn print_gradient_text(text: &str, colors: &[(u8, u8, u8)]) {
     if colors.is_empty() {
         println!("{}", text.bright_white());
         return;
     }
 
     if colors.len() == 1 {
-        println!("{}", text.color(colors[0]).bold());
+        let (r, g, b) = colors[0];
+        println!("{}", text.truecolor(r, g, b).bold());
         return;
     }
 
@@ -62,9 +94,6 @@ pub fn print_gradient_text(text: &str, colors: &[colored::Color]) {
         return;
     }
 
-    // 为更平滑的渐变效果，使用更精细的颜色分布
-    let total_segments = colors.len() - 1;
-
     for (i, &ch) in chars.iter().enumerate() {
         // 计算当前字符在整个文本中的位置比例
         let position_ratio = if text_len == 1 {
@@ -73,40 +102,48 @@ pub fn print_gradient_text(text: &str, colors: &[colored::Color]) {
             i as f32 / (text_len - 1) as f32
         };
 
-        // 计算在颜色数组中的位置
-        let color_position = position_ratio * total_segments as f32;
+        // 计算在颜色数组中的精确位置
+        let color_position = position_ratio * (colors.len() - 1) as f32;
         let color_index = color_position.floor() as usize;
+        let color_fraction = color_position - color_index as f32;
 
-        // 选择颜色，确保不越界
-        let color = if color_index >= colors.len() - 1 {
+        // 进行颜色插值
+        let interpolated_rgb = if color_index >= colors.len() - 1 {
             colors[colors.len() - 1]
         } else {
-            // 可以在这里实现更复杂的颜色插值，但现在使用简单的选择
-            colors[color_index]
+            interpolate_rgb(colors[color_index], colors[color_index + 1], color_fraction)
         };
 
-        print!("{}", ch.to_string().color(color).bold());
+        // 使用 owo-colors 的 truecolor 方法显示插值后的颜色
+        print!(
+            "{}",
+            ch.to_string()
+                .truecolor(interpolated_rgb.0, interpolated_rgb.1, interpolated_rgb.2)
+                .bold()
+        );
     }
     println!();
 }
 
-/// 打印渐变线条 - 改进版本
-pub fn print_gradient_line(length: usize, colors: &[colored::Color]) {
+/// 打印渐变线条 - 使用 owo-colors 实现平滑渐变
+pub fn print_gradient_line(length: usize, colors: &[(u8, u8, u8)]) {
     if colors.is_empty() {
         println!("{}", "─".repeat(length).bright_white());
         return;
     }
 
     if colors.len() == 1 {
-        println!("{}", "─".repeat(length).color(colors[0]));
+        let (r, g, b) = colors[0];
+        println!("{}", "━".repeat(length).truecolor(r, g, b));
+        return;
+    }
+
+    if length == 0 {
         return;
     }
 
     // 使用更现代的线条字符
     let line_char = "━"; // 更粗的线条字符
-
-    // 为更平滑的渐变效果
-    let total_segments = colors.len() - 1;
 
     for i in 0..length {
         // 计算当前位置比例
@@ -116,18 +153,23 @@ pub fn print_gradient_line(length: usize, colors: &[colored::Color]) {
             i as f32 / (length - 1) as f32
         };
 
-        // 计算在颜色数组中的位置
-        let color_position = position_ratio * total_segments as f32;
+        // 计算在颜色数组中的精确位置
+        let color_position = position_ratio * (colors.len() - 1) as f32;
         let color_index = color_position.floor() as usize;
+        let color_fraction = color_position - color_index as f32;
 
-        // 选择颜色，确保不越界
-        let color = if color_index >= colors.len() - 1 {
+        // 进行颜色插值
+        let interpolated_rgb = if color_index >= colors.len() - 1 {
             colors[colors.len() - 1]
         } else {
-            colors[color_index]
+            interpolate_rgb(colors[color_index], colors[color_index + 1], color_fraction)
         };
 
-        print!("{}", line_char.color(color));
+        // 使用 owo-colors 的 truecolor 方法显示插值后的颜色
+        print!(
+            "{}",
+            line_char.truecolor(interpolated_rgb.0, interpolated_rgb.1, interpolated_rgb.2)
+        );
     }
     println!();
 }
@@ -156,9 +198,20 @@ pub fn print_warning(message: &str) {
 #[allow(dead_code)]
 pub fn print_title(title: &str) {
     let divider = "─".repeat(title.len() + 4);
-    println!("\n{}", divider.color(THEME.primary));
-    println!("  {}", title.color(THEME.primary).bold());
-    println!("{}\n", divider.color(THEME.primary));
+    println!(
+        "\n{}",
+        divider.truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+    );
+    println!(
+        "  {}",
+        title
+            .truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+            .bold()
+    );
+    println!(
+        "{}\n",
+        divider.truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+    );
 }
 
 /// 打印带有标题的信息块 - 现代化版本
@@ -169,7 +222,7 @@ pub fn print_card(title: &str, content: &str) {
     // 现代化的卡片设计，使用更好的颜色组合
     print_gradient_text(
         &format!("📋 {}", title),
-        &[colored::Color::BrightGreen, colored::Color::BrightCyan],
+        &[(0, 255, 0), (0, 255, 255)], // 亮绿色到亮青色
     );
 
     // 内容区域，更好的缩进和颜色
@@ -188,7 +241,13 @@ pub fn print_card(title: &str, content: &str) {
 /// 打印命令帮助
 #[allow(dead_code)]
 pub fn print_command_help(command: &str, description: &str) {
-    println!("  {} {}", command.color(THEME.primary).bold(), description);
+    println!(
+        "  {} {}",
+        command
+            .truecolor(THEME.primary.0, THEME.primary.1, THEME.primary.2)
+            .bold(),
+        description
+    );
 }
 
 /// 创建加载中动画
@@ -226,27 +285,35 @@ pub fn print_app_header() {
     // 现代化的标题设计，更好的间距
     println!("\n");
 
-    // 主标题 - 使用更丰富的渐变
+    // 主标题 - 使用更丰富的渐变，更多颜色过渡
     print_gradient_text(
         &format!("🚀 {} v{}", app_title, version),
         &[
-            colored::Color::BrightMagenta,
-            colored::Color::BrightBlue,
-            colored::Color::BrightCyan,
+            (255, 0, 150), // 粉红
+            (150, 0, 255), // 紫色
+            (0, 150, 255), // 蓝色
+            (0, 255, 200), // 青绿色
         ],
     );
 
     // 副标题 - 稍微淡一些的颜色，添加缩进
     print_gradient_text(
         &format!("   {}", app_subtitle),
-        &[colored::Color::Cyan, colored::Color::Blue],
+        &[
+            (100, 200, 255), // 淡蓝色
+            (150, 150, 255), // 淡紫色
+        ],
     );
 
-    // 简洁的分隔线，长度适中
+    // 简洁的分隔线，长度适中，使用更柔和的渐变
     println!();
     print_gradient_line(
         60,
-        &[colored::Color::BrightMagenta, colored::Color::BrightCyan],
+        &[
+            (255, 100, 200), // 粉色
+            (100, 200, 255), // 蓝色
+            (100, 255, 200), // 绿色
+        ],
     );
     println!();
 }
@@ -259,13 +326,19 @@ pub fn print_module_header(title: &str) {
     // 使用简洁的现代设计，更好的图标和颜色
     print_gradient_text(
         &format!("▶ {}", title),
-        &[colored::Color::BrightCyan, colored::Color::BrightMagenta],
+        &[
+            (0, 255, 200),   // 青绿色
+            (200, 100, 255), // 紫色
+        ],
     );
 
     // 简洁的下划线，稍微短一些
     print_gradient_line(
         title.chars().count() + 2,
-        &[colored::Color::Cyan, colored::Color::Blue],
+        &[
+            (0, 200, 255),   // 蓝色
+            (100, 255, 150), // 绿色
+        ],
     );
 
     println!();
@@ -306,12 +379,6 @@ pub fn print_list_item(index: usize, text: &str, status: Option<&str>) {
     }
 }
 
-/// 打印章节标题（简化版）
-fn print_section_title(title: &str) {
-    println!("\n{}", title.color(THEME.primary).bold());
-    println!("{}", "─".repeat(title.len()).color(THEME.secondary));
-}
-
 /// 打印结果框（简化版）
 pub fn print_result_box(title: &str, value: &str) {
     print_card(title, value);
@@ -349,50 +416,6 @@ pub fn print_table<T: ToString>(headers: &[&str], rows: &[Vec<T>]) {
     println!();
 }
 
-/// 打印别名表格 - 现代化版本（兼容旧接口）
-pub fn print_aliases_table(aliases: &[String]) {
-    if aliases.is_empty() {
-        print_warning(&i18n::translate("ui.no_aliases"));
-        return;
-    }
-
-    // 创建表格标题
-    print_gradient_text(
-        &i18n::translate_args(
-            "ui.active_aliases",
-            &[("count", &aliases.len().to_string())],
-        ),
-        &[colored::Color::Cyan, colored::Color::Blue],
-    );
-
-    println!();
-
-    // 创建现代化表格
-    let mut table = Table::new();
-    // 使用更简洁的边框样式
-    table.set_format(*format::consts::FORMAT_CLEAN);
-
-    // 添加标题行
-    table.set_titles(Row::new(vec![
-        Cell::new(&i18n::translate("ui.table.number")).style_spec("bFc"),
-        Cell::new(&i18n::translate("ui.table.email_alias")).style_spec("bFc"),
-        Cell::new(&i18n::translate("ui.table.status")).style_spec("bFc"),
-    ]));
-
-    // 添加数据行
-    for (i, alias) in aliases.iter().enumerate() {
-        table.add_row(Row::new(vec![
-            Cell::new(&format!("{}.", i + 1)).style_spec("Fc"),
-            Cell::new(alias).style_spec("Fy"),
-            Cell::new(&i18n::translate("ui.table.active")).style_spec("Fg"),
-        ]));
-    }
-
-    // 打印表格
-    table.printstd();
-    println!();
-}
-
 /// 打印包含状态的别名表格 - 现代化版本
 pub fn print_aliases_table_with_status(
     alias_infos: &[crate::api::cloudflare::models::EmailAliasInfo],
@@ -409,7 +432,11 @@ pub fn print_aliases_table_with_status(
             "ui.active_aliases",
             &[("count", &alias_infos.len().to_string())],
         ),
-        &[colored::Color::BrightCyan, colored::Color::BrightBlue],
+        &[
+            (100, 255, 255), // 亮青色
+            (150, 150, 255), // 淡紫色
+            (255, 150, 200), // 粉色
+        ],
     );
 
     println!();

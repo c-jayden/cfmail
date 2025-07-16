@@ -21,8 +21,8 @@ impl CloudflareClient {
     pub fn new(config: &Config) -> Self {
         // 根据配置的认证类型选择认证方式
         let client = match config.cloudflare.auth_type.as_str() {
-            "api_token" => Self::create_token_client(&config).expect("无法创建API Token客户端"),
-            _ => Self::create_key_client(&config).expect("无法创建API Key客户端"),
+            "api_token" => Self::create_token_client(config).expect("无法创建API Token客户端"),
+            _ => Self::create_key_client(config).expect("无法创建API Key客户端"),
         };
 
         Self {
@@ -54,10 +54,10 @@ impl CloudflareClient {
             reqwest::header::HeaderValue::from_static("application/json"),
         );
 
-        Ok(reqwest::Client::builder()
+        reqwest::Client::builder()
             .default_headers(headers)
             .build()
-            .context("无法创建HTTP客户端")?)
+            .context("无法创建HTTP客户端")
     }
 
     /// 使用API Key创建客户端
@@ -87,10 +87,10 @@ impl CloudflareClient {
             reqwest::header::HeaderValue::from_static("application/json"),
         );
 
-        Ok(reqwest::Client::builder()
+        reqwest::Client::builder()
             .default_headers(headers)
             .build()
-            .context("无法创建HTTP客户端")?)
+            .context("无法创建HTTP客户端")
     }
 
     /// 创建邮箱路由规则
@@ -222,12 +222,6 @@ impl CloudflareClient {
             }
             Err(e) => Err(anyhow!("无法解析Cloudflare响应: {}，原始响应: {}", e, body)),
         }
-    }
-
-    /// 获取已配置的邮箱别名字符串列表（兼容旧接口）
-    pub async fn list_email_aliases(&self) -> Result<Vec<String>> {
-        let alias_infos = self.list_email_routes().await?;
-        Ok(alias_infos.into_iter().map(|info| info.email).collect())
     }
 
     /// 删除指定的邮箱别名路由

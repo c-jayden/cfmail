@@ -140,9 +140,9 @@ pub fn set_locale(locale: SupportedLocale) {
     *current = locale;
 }
 
-/// 根据系统设置选择语言
+/// 根据配置文件和系统设置选择语言
 pub fn init_locale() {
-    let locale = SupportedLocale::from_system();
+    let locale = get_preferred_locale();
     set_locale(locale);
 
     // 同时加载英文作为后备
@@ -151,6 +151,19 @@ pub fn init_locale() {
             eprintln!("Warning: Failed to load English translations: {}", e);
         }
     }
+}
+
+/// 获取首选语言（优先级：配置文件 > 系统设置 > 默认英文）
+fn get_preferred_locale() -> SupportedLocale {
+    // 1. 尝试从配置文件读取
+    if let Ok(config) = crate::config::Config::load() {
+        if let Some(locale) = SupportedLocale::from_str(&config.language) {
+            return locale;
+        }
+    }
+
+    // 2. 回退到系统设置
+    SupportedLocale::from_system()
 }
 
 /// 获取当前语言的翻译表
@@ -203,9 +216,4 @@ pub fn get_current_locale_name() -> &'static str {
         SupportedLocale::EnUS => "English",
         SupportedLocale::ZhCN => "简体中文",
     }
-}
-
-/// 列出所有支持的语言
-pub fn list_supported_locales() -> Vec<(&'static str, &'static str)> {
-    vec![("en", "English"), ("zh", "简体中文")]
 }

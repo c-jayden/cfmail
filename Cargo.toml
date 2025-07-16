@@ -26,6 +26,7 @@ dirs = "5"
 # 命令行美化
 indicatif = "0.17" # 进度条和加载指示器
 colored = "2.1"    # 彩色输出
+owo-colors = "4"   # 更好的颜色支持
 # 邮件处理
 imap = "2.4"            # IMAP客户端
 native-tls = "0.2"      # TLS支持

@@ -61,6 +61,7 @@ pub struct EmailRoute {
     #[serde(rename = "matchers")]
     pub matchers: Vec<EmailRouteMatcher>,
     #[serde(rename = "name", default)]
+    #[allow(dead_code)]
     pub name: String,
     #[serde(rename = "enabled", default)]
     pub enabled: bool,
