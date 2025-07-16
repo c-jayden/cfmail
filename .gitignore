@@ -1,1 +1,151 @@
-/target
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Windows
+*.exe
+*.pdb
+
+# Logs
+*.log
+logs/
+
+# Config files (may contain sensitive data)
+config.toml
+*.toml.bak
+
+# Build artifacts
+dist/
+build/
+
+# Installer output
+target/installer/
+target/wix/
+
+# Temporary files
+*.tmp
+*.temp
+.cache/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Package managers
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Coverage reports
+coverage/
+*.lcov
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Output of 'npm pack'
+*.tgz
+
+# Yarn Integrity file
+.yarn-integrity
+
+# parcel-bundler cache (https://parceljs.org/)
+.parcel-cache
+
+# next.js build output
+.next
+
+# nuxt.js build output
+.nuxt
+
+# vuepress build output
+.vuepress/dist
+
+# Serverless directories
+.serverless
+
+# FuseBox cache
+.fusebox/
+
+# DynamoDB Local files
+.dynamodb/
+
+# TernJS port file
+.tern-port
+
+# Stores VSCode versions used for testing VSCode extensions
+.vscode-test
+
+# CFMail specific
+# User configuration files (may contain sensitive API keys)
+~/.config/cfmail/
+.config/cfmail/
+
+# Test outputs
+test-output/
+test-results/
+
+# Installer specific
+installer/dist/
+installer/src-tauri/target/
+installer/src-tauri/Cargo.lock
+installer/src-tauri/gen/
+installer/src-tauri/cfmail.exe
+installer/src-tauri/icons/*.png
+installer/src-tauri/icons/*.ico
+installer/src-tauri/icons/*.icns
+
+# Generated documentation
+docs/build/
+book/
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Lock files (except for installer)
+Cargo.lock
+!installer/Cargo.lock
+
+# Release artifacts
+releases/
+*.zip
+*.tar.gz
+*.tar.xz
+
+# Profiling data
+*.prof
+perf.data*
+
+# Flamegraph outputs
+flamegraph.svg
+perf.data.old

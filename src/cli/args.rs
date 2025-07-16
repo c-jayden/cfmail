@@ -82,6 +82,12 @@ pub enum Commands {
         #[command(subcommand)]
         action: Option<LocaleAction>,
     },
+    /// Uninstall CFMail
+    Uninstall {
+        /// Force uninstall without confirmation
+        #[arg(short, long)]
+        force: bool,
+    },
 }
 
 #[derive(Debug, Clone, Subcommand)]

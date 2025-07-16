@@ -4,6 +4,7 @@ pub mod generate;
 pub mod init;
 pub mod list;
 pub mod locale;
+pub mod uninstall;
 pub mod watch_code;
 
 use crate::cli::Commands;
@@ -36,6 +37,7 @@ pub async fn execute_command(command: &Commands) -> Result<()> {
         Commands::Init { force } => init::execute(*force).await,
         Commands::Config { action } => config::execute(action).await,
         Commands::Locale { action } => locale::execute(action).await,
+        Commands::Uninstall { force } => uninstall::execute(*force).await,
     }
 }
 

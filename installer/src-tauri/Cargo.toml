@@ -1,0 +1,44 @@
+[package]
+name = "cfmail-installer"
+version = "1.0.0"
+description = "CFMail 现代化安装器"
+authors = ["CFMail Team"]
+license = "MIT"
+repository = ""
+edition = "2021"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[build-dependencies]
+tauri-build = { version = "1.5", features = [] }
+
+[dependencies]
+tauri = { version = "1.5", features = [ "window-close", "window-show", "window-minimize", "window-unminimize", "window-hide", "window-maximize", "window-unmaximize", "window-start-dragging", "fs-rename-file", "fs-copy-file", "dialog-save", "fs-remove-dir", "fs-read-file", "fs-exists", "dialog-confirm", "process-exit", "fs-create-dir", "fs-write-file", "fs-read-dir", "dialog-message", "fs-remove-file", "dialog-open", "os-all", "dialog-ask", "path-all", "process-relaunch",
+    "shell-execute",
+    "shell-sidecar",
+    "shell-open",
+] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["full"] }
+anyhow = "1.0"
+dirs = "5.0"
+zip = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+winapi = { version = "0.3", features = [
+    "fileapi",
+    "winbase",
+    "processthreadsapi",
+    "winnt",
+    "securitybaseapi",
+    "handleapi",
+] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[features]
+# this feature is used for production builds or when `devPath` points to the filesystem
+# DO NOT REMOVE!!
+custom-protocol = ["tauri/custom-protocol"]
