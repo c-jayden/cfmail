@@ -2,14 +2,14 @@
   <div class="flex flex-col h-full">
     <!-- 标题 -->
     <div class="mb-3">
-      <h2 class="text-xl font-bold text-gray-800 mb-2">
+      <h2 class="text-xl font-bold text-gray-800 mb-1">
         {{ $t("installPath.title") }}
       </h2>
       <p class="text-gray-600 text-sm">{{ $t("installPath.subtitle") }}</p>
     </div>
 
     <!-- 安装路径 -->
-    <div class="form-group">
+    <div class="form-group mb-4">
       <label class="form-label">{{ $t("installPath.directory") }}</label>
       <div class="flex space-x-2">
         <input
@@ -24,60 +24,10 @@
       </div>
     </div>
 
-    <!-- 磁盘空间信息 -->
-    <div class="bg-blue-50 rounded-lg px-4 py-2 mb-4 text-sm">
-      <div class="flex items-center justify-between">
-        <span class="text-gray-700">{{ $t("installPath.requiredSpace") }}</span>
-        <span class="font-medium">{{ $t("installPath.aboutSize") }}</span>
-      </div>
-      <div class="flex items-center justify-between mt-1" v-if="diskSpace">
-        <span class="text-gray-700">{{
-          $t("installPath.availableSpace")
-        }}</span>
-        <span class="font-medium">{{ formatBytes(diskSpace.free) }}</span>
-      </div>
-    </div>
-
-    <!-- 安装选项 -->
-    <div class="space-y-3">
-      <h3 class="text-lg font-semibold text-gray-800">
-        {{ $t("installPath.options.title") }}
-      </h3>
-
-      <label class="checkbox-group cursor-pointer">
-        <input
-          type="checkbox"
-          class="checkbox"
-          v-model="createDesktopShortcut"
-        />
-        <span class="text-sm text-gray-700">{{
-          $t("installPath.options.desktop")
-        }}</span>
-      </label>
-
-      <label class="checkbox-group cursor-pointer">
-        <input
-          type="checkbox"
-          class="checkbox"
-          v-model="createStartMenuShortcut"
-        />
-        <span class="text-sm text-gray-700">{{
-          $t("installPath.options.startMenu")
-        }}</span>
-      </label>
-
-      <label class="checkbox-group cursor-pointer">
-        <input type="checkbox" class="checkbox" v-model="addToPath" />
-        <span class="text-sm text-gray-700">{{
-          $t("installPath.options.addPath")
-        }}</span>
-      </label>
-    </div>
-
     <!-- 警告信息 -->
     <div
       v-if="!isValidPath"
-      class="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg"
+      class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg"
     >
       <div class="flex items-center">
         <svg
@@ -98,6 +48,24 @@
         </span>
       </div>
     </div>
+
+    <!-- 磁盘空间信息 - 移到最下面 -->
+    <div class="mt-auto">
+      <div class="bg-gray-50 rounded-lg px-4 py-3 text-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-gray-700">{{
+            $t("installPath.requiredSpace")
+          }}</span>
+          <span class="font-medium">{{ $t("installPath.aboutSize") }}</span>
+        </div>
+        <div class="flex items-center justify-between mt-1" v-if="diskSpace">
+          <span class="text-gray-700">{{
+            $t("installPath.availableSpace")
+          }}</span>
+          <span class="font-medium">{{ formatBytes(diskSpace.free) }}</span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -112,9 +80,7 @@ export default {
   setup() {
     const { t } = useI18n();
     const installPath = ref("");
-    const createDesktopShortcut = ref(true);
-    const createStartMenuShortcut = ref(true);
-    const addToPath = ref(true);
+    const addToPath = ref(true); // 始终为true，命令行工具必需
     const diskSpace = ref(null);
     const isValidPath = ref(true);
 
@@ -180,21 +146,13 @@ export default {
       // 更新全局配置
       if (window.installerApp) {
         window.installerApp.installConfig.value.install_path = newPath;
-        window.installerApp.installConfig.value.createDesktopShortcut =
-          createDesktopShortcut.value;
-        window.installerApp.installConfig.value.createStartMenuShortcut =
-          createStartMenuShortcut.value;
         window.installerApp.installConfig.value.addToPath = addToPath.value;
       }
     });
 
     // 监听选项变化
-    watch([createDesktopShortcut, createStartMenuShortcut, addToPath], () => {
+    watch([addToPath], () => {
       if (window.installerApp) {
-        window.installerApp.installConfig.value.createDesktopShortcut =
-          createDesktopShortcut.value;
-        window.installerApp.installConfig.value.createStartMenuShortcut =
-          createStartMenuShortcut.value;
         window.installerApp.installConfig.value.addToPath = addToPath.value;
       }
     });
@@ -214,8 +172,6 @@ export default {
 
     return {
       installPath,
-      createDesktopShortcut,
-      createStartMenuShortcut,
       addToPath,
       diskSpace,
       isValidPath,

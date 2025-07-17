@@ -393,6 +393,140 @@ fn open_install_directory(path: String) -> Result<(), String> {
     Ok(())
 }
 
+// 启动命令行并显示 CFMail 帮助信息
+#[tauri::command]
+fn launch_cfmail_terminal(install_path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let exe_path = PathBuf::from(&install_path).join("cfmail.exe");
+
+        // 创建一个批处理脚本来启动命令行并显示帮助
+        let script = format!(
+            r#"@echo off
+echo CFMail 已成功安装！
+echo.
+echo 安装位置: {}
+echo.
+echo 常用命令：
+echo   cfmail --help     查看帮助信息
+echo   cfmail init       初始化配置文件
+echo   cfmail generate   生成邮箱别名
+echo   cfmail list       查看别名列表
+echo.
+echo 输入 'cfmail --help' 查看完整帮助信息
+echo.
+cmd /k
+"#,
+            install_path
+        );
+
+        // 创建临时批处理文件
+        let temp_dir = std::env::temp_dir();
+        let script_path = temp_dir.join("cfmail_launch.bat");
+
+        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
+
+        // 启动命令提示符执行脚本
+        Command::new("cmd")
+            .args(["/c", "start", "cmd", "/k", &script_path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("启动命令行失败: {}", e))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let exe_path = PathBuf::from(&install_path).join("cfmail");
+
+        let script = format!(
+            r#"#!/bin/bash
+echo "CFMail 已成功安装！"
+echo ""
+echo "安装位置: {}"
+echo ""
+echo "常用命令："
+echo "  cfmail --help     查看帮助信息"
+echo "  cfmail init       初始化配置文件"
+echo "  cfmail generate   生成邮箱别名"
+echo "  cfmail list       查看别名列表"
+echo ""
+echo "输入 'cfmail --help' 查看完整帮助信息"
+echo ""
+exec bash
+"#,
+            install_path
+        );
+
+        let temp_dir = std::env::temp_dir();
+        let script_path = temp_dir.join("cfmail_launch.sh");
+
+        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
+
+        Command::new("chmod")
+            .args(["+x", &script_path.to_string_lossy()])
+            .output()
+            .map_err(|e| format!("设置脚本权限失败: {}", e))?;
+
+        Command::new("open")
+            .args(["-a", "Terminal", &script_path.to_string_lossy()])
+            .spawn()
+            .map_err(|e| format!("启动终端失败: {}", e))?;
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let exe_path = PathBuf::from(&install_path).join("cfmail");
+
+        let script = format!(
+            r#"#!/bin/bash
+echo "CFMail 已成功安装！"
+echo ""
+echo "安装位置: {}"
+echo ""
+echo "常用命令："
+echo "  cfmail --help     查看帮助信息"
+echo "  cfmail init       初始化配置文件"
+echo "  cfmail generate   生成邮箱别名"
+echo "  cfmail list       查看别名列表"
+echo ""
+echo "输入 'cfmail --help' 查看完整帮助信息"
+echo ""
+exec bash
+"#,
+            install_path
+        );
+
+        let temp_dir = std::env::temp_dir();
+        let script_path = temp_dir.join("cfmail_launch.sh");
+
+        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
+
+        Command::new("chmod")
+            .args(["+x", &script_path.to_string_lossy()])
+            .output()
+            .map_err(|e| format!("设置脚本权限失败: {}", e))?;
+
+        // 尝试不同的终端启动器
+        let terminals = ["gnome-terminal", "konsole", "xterm", "x-terminal-emulator"];
+
+        for terminal in &terminals {
+            if Command::new("which")
+                .arg(terminal)
+                .output()
+                .map(|output| output.status.success())
+                .unwrap_or(false)
+            {
+                Command::new(terminal)
+                    .args(["-e", &script_path.to_string_lossy()])
+                    .spawn()
+                    .map_err(|e| format!("启动终端失败: {}", e))?;
+                break;
+            }
+        }
+    }
+
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -403,6 +537,19 @@ fn main() {
             install_cfmail,
             open_install_directory
         ])
+        .on_window_event(|event| match event.event() {
+            tauri::WindowEvent::CloseRequested { api, .. } => {
+                // 检查是否正在安装，如果是则阻止关闭
+                let window = event.window();
+                if let Ok(is_installing) =
+                    window.eval("window.installerApp?.isInstalling?.value || false")
+                {
+                    // 这里可以添加更复杂的逻辑来检查安装状态
+                    // 暂时允许关闭，具体的阻止逻辑在前端处理
+                }
+            }
+            _ => {}
+        })
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

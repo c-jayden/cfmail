@@ -1,201 +1,110 @@
 <template>
   <div class="flex flex-col h-full">
-    <!-- 成功图标和标题 -->
-    <div class="text-center mb-8">
+    <!-- 顶部成功信息 - 水平布局 -->
+    <div class="flex items-center justify-center mb-5 rounded-lg">
       <!-- 成功图标 -->
-      <div class="w-24 h-24 mx-auto mb-6 bg-green-100 rounded-full flex items-center justify-center">
-        <svg class="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+      <div
+        class="w-12 h-12 mr-4 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0"
+      >
+        <svg
+          class="w-6 h-6 text-green-600"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M5 13l4 4L19 7"
+          ></path>
         </svg>
       </div>
 
-      <h2 class="text-3xl font-bold text-gray-800 mb-4">
-        安装完成！
-      </h2>
-      <p class="text-lg text-gray-600 mb-6">
-        CFMail 已成功安装到您的计算机上
-      </p>
+      <!-- 标题和描述 -->
+      <div class="text-left">
+        <h2 class="text-xl font-bold text-gray-800">安装完成！</h2>
+        <p class="text-sm text-gray-600">CFMail 已成功安装到您的计算机上</p>
+      </div>
     </div>
 
-    <!-- 安装信息 -->
-    <div class="bg-green-50 rounded-lg p-6 mb-6">
-      <h3 class="text-lg font-semibold text-green-800 mb-4">安装摘要</h3>
-      <div class="space-y-3 text-sm">
-        <div class="flex items-center justify-between">
-          <span class="text-green-700">安装位置：</span>
-          <span class="font-mono text-green-800 text-xs">{{ installPath }}</span>
+    <!-- 快速启动说明 - 紧凑布局 -->
+    <div class="bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg p-4">
+      <h3 class="text-base font-semibold text-gray-800 mb-2 flex items-center">
+        <svg
+          class="w-4 h-4 text-blue-600 mr-2"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M13 10V3L4 14h7v7l9-11h-7z"
+          ></path>
+        </svg>
+        快速启动
+      </h3>
+
+      <div class="space-y-3">
+        <div class="bg-white rounded-lg p-3 border border-blue-100">
+          <p class="text-sm text-gray-700 mb-2">
+            <strong>CFMail</strong> 已添加到系统 PATH，您可以在任何位置使用：
+          </p>
+
+          <div class="bg-gray-900 rounded-lg p-2 font-mono text-sm">
+            <div class="text-gray-400 text-xs"># 首次使用建议先初始化配置</div>
+            <div class="text-green-400 mb-1">
+              <span class="text-gray-500 mr-2">$</span>
+              <span>cfmail</span>
+              <span class="text-gray-50"> init</span>
+            </div>
+            <div class="h-3"></div>
+            <div class="text-gray-400 text-xs"># 查看所有可用命令</div>
+            <div class="text-green-400 mb-1">
+              <span class="text-gray-500 mr-2">$</span>
+              <span>cfmail</span>
+              <span class="text-gray-300"> --help</span>
+            </div>
+          </div>
         </div>
-        <div class="flex items-center justify-between">
-          <span class="text-green-700">版本：</span>
-          <span class="text-green-800">1.0.0</span>
-        </div>
-        <div class="flex items-center justify-between" v-if="shortcuts.desktop">
-          <span class="text-green-700">桌面快捷方式：</span>
-          <span class="text-green-800">✓ 已创建</span>
-        </div>
-        <div class="flex items-center justify-between" v-if="shortcuts.startMenu">
-          <span class="text-green-700">开始菜单：</span>
-          <span class="text-green-800">✓ 已创建</span>
-        </div>
-        <div class="flex items-center justify-between" v-if="shortcuts.path">
-          <span class="text-green-700">环境变量：</span>
-          <span class="text-green-800">✓ 已添加到 PATH</span>
+
+        <div class="bg-blue-50 rounded-lg px-2 py-1">
+          <p class="text-xs text-blue-700">
+            💡 <strong>提示：</strong> 重新打开命令提示符以确保 PATH
+            环境变量生效
+          </p>
         </div>
       </div>
     </div>
 
-    <!-- 快速开始 -->
-    <div class="bg-blue-50 rounded-lg p-6 mb-6">
-      <h3 class="text-lg font-semibold text-blue-800 mb-4">快速开始</h3>
-      <div class="space-y-3 text-sm text-blue-700">
-        <p>现在您可以开始使用 CFMail 了！以下是一些常用命令：</p>
-        
-        <div class="bg-white rounded p-3 font-mono text-xs space-y-1">
-          <div><span class="text-blue-600">cfmail --help</span> <span class="text-gray-500"># 查看帮助信息</span></div>
-          <div><span class="text-blue-600">cfmail init</span> <span class="text-gray-500"># 初始化配置文件</span></div>
-          <div><span class="text-blue-600">cfmail generate</span> <span class="text-gray-500"># 生成邮箱别名</span></div>
-          <div><span class="text-blue-600">cfmail list</span> <span class="text-gray-500"># 查看别名列表</span></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 操作按钮 -->
-    <div class="flex-1 flex items-end">
-      <div class="w-full space-y-4">
-        <!-- 启动选项 -->
-        <div class="space-y-3">
-          <label class="checkbox-group cursor-pointer">
-            <input 
-              type="checkbox" 
-              class="checkbox" 
-              v-model="openTerminal"
-            />
-            <span class="text-sm text-gray-700">
-              打开命令提示符并显示 CFMail 帮助信息
-            </span>
-          </label>
-
-          <label class="checkbox-group cursor-pointer">
-            <input 
-              type="checkbox" 
-              class="checkbox" 
-              v-model="openFolder"
-            />
-            <span class="text-sm text-gray-700">
-              打开安装目录
-            </span>
-          </label>
-        </div>
-
-        <!-- 底部按钮 -->
-        <div class="flex justify-between items-center pt-4 border-t">
-          <div class="text-sm text-gray-500">
-            感谢您使用 CFMail！
-          </div>
-          
-          <div class="flex space-x-3">
-            <button 
-              @click="openInstallDir" 
-              class="btn btn-secondary"
-              v-if="openFolder"
-            >
-              打开目录
-            </button>
-            <button 
-              @click="launchApp" 
-              class="btn btn-primary"
-              v-if="openTerminal"
-            >
-              启动 CFMail
-            </button>
-            <button 
-              @click="finish" 
-              class="btn btn-success"
-            >
-              完成
-            </button>
-          </div>
-        </div>
+    <!-- 底部按钮 - 紧凑布局 -->
+    <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200">
+      <div class="flex justify-end items-center gap-4">
+        <button @click="finish" class="btn btn-success">完成</button>
       </div>
     </div>
   </div>
 </template>
 
 <script>
-import { ref, onMounted } from 'vue'
-import { invoke } from '@tauri-apps/api/tauri'
-import { appWindow } from '@tauri-apps/api/window'
+import { appWindow } from "@tauri-apps/api/window";
 
 export default {
-  name: 'Complete',
+  name: "Complete",
   setup() {
-    const installPath = ref('')
-    const openTerminal = ref(true)
-    const openFolder = ref(false)
-    const shortcuts = ref({
-      desktop: false,
-      startMenu: false,
-      path: false
-    })
-
-    // 打开安装目录
-    const openInstallDir = async () => {
-      try {
-        await invoke('open_install_directory', { path: installPath.value })
-      } catch (error) {
-        console.error('打开目录失败:', error)
-      }
-    }
-
-    // 启动应用
-    const launchApp = async () => {
-      try {
-        // 这里可以启动 CFMail 或打开命令提示符
-        await invoke('open_install_directory', { path: installPath.value })
-        // 或者执行其他启动逻辑
-      } catch (error) {
-        console.error('启动应用失败:', error)
-      }
-    }
-
     // 完成安装
     const finish = async () => {
-      if (openFolder.value) {
-        await openInstallDir()
-      }
-      
-      if (openTerminal.value) {
-        await launchApp()
-      }
-
       // 关闭安装程序
       setTimeout(async () => {
-        await appWindow.close()
-      }, 500)
-    }
-
-    onMounted(() => {
-      // 获取安装配置信息
-      const config = window.installerApp?.installConfig?.value
-      if (config) {
-        installPath.value = config.installPath
-        shortcuts.value = {
-          desktop: config.createDesktopShortcut,
-          startMenu: config.createStartMenuShortcut,
-          path: config.addToPath
-        }
-      }
-    })
+        await appWindow.close();
+      }, 300);
+    };
 
     return {
-      installPath,
-      openTerminal,
-      openFolder,
-      shortcuts,
-      openInstallDir,
-      launchApp,
-      finish
-    }
-  }
-}
+      finish,
+    };
+  },
+};
 </script>

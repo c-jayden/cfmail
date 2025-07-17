@@ -131,6 +131,8 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { appWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/tauri";
+import { exit } from "@tauri-apps/api/process";
 
 export default {
   name: "App",
@@ -185,8 +187,6 @@ export default {
           return true;
         case "license":
           return installConfig.value.licenseAgreed === true;
-        case "scope":
-          return installConfig.value.install_scope.length > 0;
         case "install-path":
           return installConfig.value.install_path.length > 0;
         default:
@@ -202,8 +202,6 @@ export default {
           return t("common.next");
         case "license":
           return t("common.agree");
-        case "scope":
-          return t("common.next");
         case "install-path":
           return t("common.install");
         default:
@@ -220,11 +218,8 @@ export default {
         case "license":
           router.push("/welcome");
           break;
-        case "scope":
-          router.push("/license");
-          break;
         case "install-path":
-          router.push("/scope");
+          router.push("/license");
           break;
       }
     };
@@ -238,9 +233,6 @@ export default {
           router.push("/license");
           break;
         case "license":
-          router.push("/scope");
-          break;
-        case "scope":
           router.push("/install-path");
           break;
         case "install-path":
@@ -252,6 +244,11 @@ export default {
     const showCancelDialog = ref(false);
 
     const cancel = () => {
+      // 如果正在安装，阻止取消操作
+      if (isInstalling.value) {
+        console.log("安装进行中，阻止取消操作");
+        return;
+      }
       showCancelDialog.value = true;
     };
 
@@ -284,6 +281,13 @@ export default {
 
     const closeWindow = async () => {
       console.log("Close button clicked");
+
+      // 如果正在安装，阻止关闭
+      if (isInstalling.value) {
+        console.log("安装进行中，阻止关闭操作");
+        return;
+      }
+
       try {
         await appWindow.close();
       } catch (error) {
@@ -300,14 +304,47 @@ export default {
     const provide = {
       installConfig,
       isInstalling,
+      router,
       goToComplete: () => {
         isInstalling.value = false;
         router.push("/complete");
       },
+      exitApp: async () => {
+        console.log("退出安装程序");
+        try {
+          await exit(0);
+        } catch (error) {
+          console.error("退出程序失败:", error);
+          // 备用方案
+          if (window.close) {
+            window.close();
+          }
+        }
+      },
+    };
+
+    // 自动检测安装范围
+    const detectInstallScope = async () => {
+      try {
+        const isAdmin = await invoke("check_admin_privileges");
+        installConfig.value.install_scope = isAdmin ? "system" : "user";
+        console.log(
+          `检测到${isAdmin ? "管理员" : "普通用户"}权限，自动选择${
+            installConfig.value.install_scope
+          }安装`
+        );
+      } catch (error) {
+        console.error("检测管理员权限失败:", error);
+        // 默认使用用户安装
+        installConfig.value.install_scope = "user";
+      }
     };
 
     // 全局提供数据
-    onMounted(() => {
+    onMounted(async () => {
+      // 自动检测安装范围
+      await detectInstallScope();
+
       // 将数据挂载到全局，供子组件使用
       window.installerApp = provide;
     });

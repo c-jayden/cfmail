@@ -8,7 +8,6 @@ import i18n from "./i18n";
 import LanguageSelect from "./components/LanguageSelect.vue";
 import Welcome from "./components/Welcome.vue";
 import License from "./components/License.vue";
-import InstallScope from "./components/InstallScope.vue";
 import InstallPath from "./components/InstallPath.vue";
 import Installing from "./components/Installing.vue";
 import Complete from "./components/Complete.vue";
@@ -18,7 +17,6 @@ const routes = [
   { path: "/", name: "language", component: LanguageSelect },
   { path: "/welcome", name: "welcome", component: Welcome },
   { path: "/license", name: "license", component: License },
-  { path: "/scope", name: "scope", component: InstallScope },
   { path: "/install-path", name: "install-path", component: InstallPath },
   { path: "/installing", name: "installing", component: Installing },
   { path: "/complete", name: "complete", component: Complete },

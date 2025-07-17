@@ -73,7 +73,7 @@
         "icons/icon.icns",
         "icons/icon.ico"
       ],
-      "resources": ["../../target/release/cfmail.exe"],
+      "resources": ["cfmail.exe"],
       "externalBin": [],
       "copyright": "",
       "category": "DeveloperTool",
