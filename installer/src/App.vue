@@ -4,11 +4,12 @@
       <!-- 头部 -->
       <div class="installer-header drag-region" data-tauri-drag-region>
         <!-- 窗口控制按钮 -->
-        <div class="window-controls">
+        <div class="window-controls" data-tauri-drag-region="false">
           <button
             @click.stop="minimizeWindow"
             class="window-control-btn"
             title="最小化"
+            data-tauri-drag-region="false"
           >
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
@@ -23,6 +24,7 @@
             @click.stop="showCloseConfirm"
             class="window-control-btn close-btn"
             title="关闭"
+            data-tauri-drag-region="false"
           >
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path
@@ -35,9 +37,13 @@
           </button>
         </div>
 
-        <div class="header-content">
-          <h1 class="text-xl font-bold">{{ $t("header.title") }}</h1>
-          <p class="text-blue-100 mt-1 text-sm">{{ $t("header.subtitle") }}</p>
+        <div class="header-content" data-tauri-drag-region>
+          <h1 class="text-xl font-bold" data-tauri-drag-region>
+            {{ $t("header.title") }}
+          </h1>
+          <p class="text-blue-100 mt-1 text-sm" data-tauri-drag-region>
+            {{ $t("header.subtitle") }}
+          </p>
         </div>
       </div>
 
@@ -188,7 +194,12 @@ export default {
         case "license":
           return installConfig.value.licenseAgreed === true;
         case "install-path":
-          return installConfig.value.install_path.length > 0;
+          // 检查路径是否有效且有写入权限
+          return (
+            installConfig.value.install_path.length > 0 &&
+            installConfig.value.isValidPath !== false &&
+            installConfig.value.hasWritePermission !== false
+          );
         default:
           return true;
       }
@@ -295,9 +306,39 @@ export default {
       }
     };
 
-    const startInstallation = () => {
+    const startInstallation = async () => {
+      // 检查安装目录是否为空
+      const installPath = installConfig.value.install_path;
+      if (installPath) {
+        try {
+          const isEmpty = await invoke("is_directory_empty", {
+            path: installPath,
+          });
+          if (!isEmpty) {
+            // 目录不为空，显示确认对话框
+            const confirmed = await showDirectoryNotEmptyDialog();
+            if (!confirmed) {
+              return; // 用户取消安装
+            }
+          }
+        } catch (error) {
+          console.warn("Failed to check directory:", error);
+          // 检查失败时继续安装
+        }
+      }
+
       isInstalling.value = true;
       router.push("/installing");
+    };
+
+    // 显示目录非空确认对话框
+    const showDirectoryNotEmptyDialog = () => {
+      return new Promise((resolve) => {
+        const result = confirm(
+          "安装目录不为空，继续安装可能会覆盖现有文件。\n\n是否继续安装？"
+        );
+        resolve(result);
+      });
     };
 
     // 提供给子组件的方法和数据

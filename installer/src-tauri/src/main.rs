@@ -22,9 +22,6 @@ struct InstallConfig {
     install_path: String,
     install_scope: String, // "user" or "system"
     language: String,      // "zh" or "en"
-    create_desktop_shortcut: bool,
-    create_start_menu_shortcut: bool,
-    add_to_path: bool,
 }
 
 // 获取默认安装路径
@@ -109,6 +106,26 @@ fn check_admin_privileges() -> bool {
     }
 }
 
+// 检查目录是否为空
+#[tauri::command]
+fn is_directory_empty(path: String) -> Result<bool, String> {
+    let path = PathBuf::from(&path);
+
+    if !path.exists() {
+        // 目录不存在，视为空
+        return Ok(true);
+    }
+
+    if !path.is_dir() {
+        return Err("Path is not a directory".to_string());
+    }
+
+    match std::fs::read_dir(&path) {
+        Ok(mut entries) => Ok(entries.next().is_none()),
+        Err(e) => Err(format!("Failed to read directory: {}", e)),
+    }
+}
+
 // 检查安装路径是否有效
 #[tauri::command]
 fn validate_install_path(path: String) -> bool {
@@ -127,15 +144,77 @@ fn validate_install_path(path: String) -> bool {
     }
 }
 
-// 获取磁盘空间信息
+// 检查路径是否有写入权限
+#[tauri::command]
+fn check_write_permission(path: String) -> Result<bool, String> {
+    let path = PathBuf::from(&path);
+
+    // 如果路径存在，检查是否可写
+    if path.exists() {
+        if !path.is_dir() {
+            return Ok(false);
+        }
+
+        // 尝试在目录中创建一个临时文件来测试写入权限
+        let test_file = path.join(".cfmail_write_test");
+        match std::fs::File::create(&test_file) {
+            Ok(_) => {
+                // 删除测试文件
+                let _ = std::fs::remove_file(&test_file);
+                Ok(true)
+            }
+            Err(_) => Ok(false),
+        }
+    } else {
+        // 路径不存在，检查最近的存在的父目录的写入权限
+        let mut current_path = path.as_path();
+        while let Some(parent) = current_path.parent() {
+            if parent.exists() {
+                let test_file = parent.join(".cfmail_write_test");
+                match std::fs::File::create(&test_file) {
+                    Ok(_) => {
+                        let _ = std::fs::remove_file(&test_file);
+                        return Ok(true);
+                    }
+                    Err(_) => return Ok(false),
+                }
+            }
+            current_path = parent;
+        }
+        Ok(false)
+    }
+}
+
+// 获取磁盘空间信息 - 改进版，支持不存在的路径
 #[tauri::command]
 fn get_disk_space(path: String) -> Result<(u64, u64), String> {
+    let path_buf = PathBuf::from(&path);
+
+    // 找到最近的存在的父目录来获取磁盘空间
+    let mut current_path = path_buf.as_path();
+    while !current_path.exists() {
+        if let Some(parent) = current_path.parent() {
+            current_path = parent;
+        } else {
+            // 如果找不到任何存在的父目录，尝试使用根目录
+            #[cfg(windows)]
+            {
+                if let Some(root) = path_buf.ancestors().last() {
+                    current_path = root;
+                    break;
+                }
+            }
+            return Err("无法找到有效的磁盘路径".to_string());
+        }
+    }
+
     #[cfg(windows)]
     {
         use std::ffi::OsStr;
         use std::os::windows::ffi::OsStrExt;
 
-        let path_wide: Vec<u16> = OsStr::new(&path)
+        let path_str = current_path.to_string_lossy();
+        let path_wide: Vec<u16> = OsStr::new(&*path_str)
             .encode_wide()
             .chain(std::iter::once(0))
             .collect();
@@ -204,24 +283,10 @@ async fn install_cfmail(config: InstallConfig, window: tauri::Window) -> Result<
         return Err(format!("复制程序文件失败: {}", e));
     }
 
-    send_progress("shortcuts", 60, "创建快捷方式...");
-
-    // 创建桌面快捷方式
-    if config.create_desktop_shortcut {
-        create_desktop_shortcut(&target_exe)?;
-    }
-
-    // 创建开始菜单快捷方式
-    if config.create_start_menu_shortcut {
-        create_start_menu_shortcut(&target_exe)?;
-    }
-
     send_progress("environment", 80, "配置环境变量...");
 
     // 添加到 PATH
-    if config.add_to_path {
-        add_to_path(&install_path)?;
-    }
+    add_to_path(&install_path)?;
 
     send_progress("registry", 90, "写入注册表...");
 
@@ -229,77 +294,6 @@ async fn install_cfmail(config: InstallConfig, window: tauri::Window) -> Result<
     write_uninstall_info(&config)?;
 
     send_progress("completed", 100, "安装完成!");
-
-    Ok(())
-}
-
-// 创建桌面快捷方式
-fn create_desktop_shortcut(exe_path: &PathBuf) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        if let Some(desktop) = dirs::desktop_dir() {
-            let shortcut_path = desktop.join("CFMail.lnk");
-
-            // 使用 PowerShell 创建快捷方式
-            let ps_script = format!(
-                r#"
-                $WshShell = New-Object -comObject WScript.Shell
-                $Shortcut = $WshShell.CreateShortcut("{}")
-                $Shortcut.TargetPath = "{}"
-                $Shortcut.Description = "CFMail - Cloudflare 邮箱别名生成器"
-                $Shortcut.Save()
-                "#,
-                shortcut_path.to_string_lossy(),
-                exe_path.to_string_lossy()
-            );
-
-            let output = Command::new("powershell")
-                .args(["-Command", &ps_script])
-                .output()
-                .map_err(|e| format!("创建桌面快捷方式失败: {}", e))?;
-
-            if !output.status.success() {
-                return Err("PowerShell 创建快捷方式失败".to_string());
-            }
-        }
-    }
-
-    Ok(())
-}
-
-// 创建开始菜单快捷方式
-fn create_start_menu_shortcut(exe_path: &PathBuf) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        if let Some(start_menu) = dirs::data_dir() {
-            let programs_dir = start_menu.join("Microsoft\\Windows\\Start Menu\\Programs\\CFMail");
-            std::fs::create_dir_all(&programs_dir)
-                .map_err(|e| format!("创建开始菜单目录失败: {}", e))?;
-
-            let shortcut_path = programs_dir.join("CFMail.lnk");
-
-            let ps_script = format!(
-                r#"
-                $WshShell = New-Object -comObject WScript.Shell
-                $Shortcut = $WshShell.CreateShortcut("{}")
-                $Shortcut.TargetPath = "{}"
-                $Shortcut.Description = "CFMail - Cloudflare 邮箱别名生成器"
-                $Shortcut.Save()
-                "#,
-                shortcut_path.to_string_lossy(),
-                exe_path.to_string_lossy()
-            );
-
-            let output = Command::new("powershell")
-                .args(["-Command", &ps_script])
-                .output()
-                .map_err(|e| format!("创建开始菜单快捷方式失败: {}", e))?;
-
-            if !output.status.success() {
-                return Err("PowerShell 创建开始菜单快捷方式失败".to_string());
-            }
-        }
-    }
 
     Ok(())
 }
@@ -363,179 +357,16 @@ fn write_uninstall_info(config: &InstallConfig) -> Result<(), String> {
     Ok(())
 }
 
-// 打开安装目录
-#[tauri::command]
-fn open_install_directory(path: String) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        Command::new("explorer")
-            .arg(&path)
-            .spawn()
-            .map_err(|e| format!("打开目录失败: {}", e))?;
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("open")
-            .arg(&path)
-            .spawn()
-            .map_err(|e| format!("打开目录失败: {}", e))?;
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        Command::new("xdg-open")
-            .arg(&path)
-            .spawn()
-            .map_err(|e| format!("打开目录失败: {}", e))?;
-    }
-
-    Ok(())
-}
-
-// 启动命令行并显示 CFMail 帮助信息
-#[tauri::command]
-fn launch_cfmail_terminal(install_path: String) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        let exe_path = PathBuf::from(&install_path).join("cfmail.exe");
-
-        // 创建一个批处理脚本来启动命令行并显示帮助
-        let script = format!(
-            r#"@echo off
-echo CFMail 已成功安装！
-echo.
-echo 安装位置: {}
-echo.
-echo 常用命令：
-echo   cfmail --help     查看帮助信息
-echo   cfmail init       初始化配置文件
-echo   cfmail generate   生成邮箱别名
-echo   cfmail list       查看别名列表
-echo.
-echo 输入 'cfmail --help' 查看完整帮助信息
-echo.
-cmd /k
-"#,
-            install_path
-        );
-
-        // 创建临时批处理文件
-        let temp_dir = std::env::temp_dir();
-        let script_path = temp_dir.join("cfmail_launch.bat");
-
-        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
-
-        // 启动命令提示符执行脚本
-        Command::new("cmd")
-            .args(["/c", "start", "cmd", "/k", &script_path.to_string_lossy()])
-            .spawn()
-            .map_err(|e| format!("启动命令行失败: {}", e))?;
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        let exe_path = PathBuf::from(&install_path).join("cfmail");
-
-        let script = format!(
-            r#"#!/bin/bash
-echo "CFMail 已成功安装！"
-echo ""
-echo "安装位置: {}"
-echo ""
-echo "常用命令："
-echo "  cfmail --help     查看帮助信息"
-echo "  cfmail init       初始化配置文件"
-echo "  cfmail generate   生成邮箱别名"
-echo "  cfmail list       查看别名列表"
-echo ""
-echo "输入 'cfmail --help' 查看完整帮助信息"
-echo ""
-exec bash
-"#,
-            install_path
-        );
-
-        let temp_dir = std::env::temp_dir();
-        let script_path = temp_dir.join("cfmail_launch.sh");
-
-        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
-
-        Command::new("chmod")
-            .args(["+x", &script_path.to_string_lossy()])
-            .output()
-            .map_err(|e| format!("设置脚本权限失败: {}", e))?;
-
-        Command::new("open")
-            .args(["-a", "Terminal", &script_path.to_string_lossy()])
-            .spawn()
-            .map_err(|e| format!("启动终端失败: {}", e))?;
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        let exe_path = PathBuf::from(&install_path).join("cfmail");
-
-        let script = format!(
-            r#"#!/bin/bash
-echo "CFMail 已成功安装！"
-echo ""
-echo "安装位置: {}"
-echo ""
-echo "常用命令："
-echo "  cfmail --help     查看帮助信息"
-echo "  cfmail init       初始化配置文件"
-echo "  cfmail generate   生成邮箱别名"
-echo "  cfmail list       查看别名列表"
-echo ""
-echo "输入 'cfmail --help' 查看完整帮助信息"
-echo ""
-exec bash
-"#,
-            install_path
-        );
-
-        let temp_dir = std::env::temp_dir();
-        let script_path = temp_dir.join("cfmail_launch.sh");
-
-        std::fs::write(&script_path, script).map_err(|e| format!("创建启动脚本失败: {}", e))?;
-
-        Command::new("chmod")
-            .args(["+x", &script_path.to_string_lossy()])
-            .output()
-            .map_err(|e| format!("设置脚本权限失败: {}", e))?;
-
-        // 尝试不同的终端启动器
-        let terminals = ["gnome-terminal", "konsole", "xterm", "x-terminal-emulator"];
-
-        for terminal in &terminals {
-            if Command::new("which")
-                .arg(terminal)
-                .output()
-                .map(|output| output.status.success())
-                .unwrap_or(false)
-            {
-                Command::new(terminal)
-                    .args(["-e", &script_path.to_string_lossy()])
-                    .spawn()
-                    .map_err(|e| format!("启动终端失败: {}", e))?;
-                break;
-            }
-        }
-    }
-
-    Ok(())
-}
-
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             get_default_install_path,
             check_admin_privileges,
+            is_directory_empty,
             validate_install_path,
+            check_write_permission,
             get_disk_space,
             install_cfmail,
-            open_install_directory
         ])
         .on_window_event(|event| match event.event() {
             tauri::WindowEvent::CloseRequested { api, .. } => {

@@ -17,17 +17,14 @@
 
     <!-- 语言选项 -->
     <div class="flex-1 flex items-center justify-center min-h-0">
-      <div class="w-full max-w-md flex gap-4 justify-center">
+      <div class="w-full max-w-md flex gap-5 justify-center">
         <!-- 中文选项 -->
         <div
           @click="selectLanguage('zh')"
           class="language-option"
           :class="{ selected: selectedLanguage === 'zh' }"
         >
-          <div class="flex items-center space-x-4">
-            <div class="radio-indicator flex-shrink-0">
-              <div class="radio-dot" v-if="selectedLanguage === 'zh'"></div>
-            </div>
+          <div class="flex flex-col items-center gap-4">
             <div
               class="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center text-xl flex-shrink-0"
             >
@@ -38,6 +35,9 @@
                 {{ $t("language.chinese") }}
               </h3>
             </div>
+            <div class="radio-indicator flex-shrink-0">
+              <div class="radio-dot" v-if="selectedLanguage === 'zh'"></div>
+            </div>
           </div>
         </div>
 
@@ -47,10 +47,7 @@
           class="language-option"
           :class="{ selected: selectedLanguage === 'en' }"
         >
-          <div class="flex items-center space-x-4">
-            <div class="radio-indicator flex-shrink-0">
-              <div class="radio-dot" v-if="selectedLanguage === 'en'"></div>
-            </div>
+          <div class="flex flex-col items-center gap-4">
             <div
               class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-xl flex-shrink-0"
             >
@@ -60,6 +57,9 @@
               <h3 class="text-lg font-semibold text-gray-800">
                 {{ $t("language.english") }}
               </h3>
+            </div>
+            <div class="radio-indicator flex-shrink-0">
+              <div class="radio-dot" v-if="selectedLanguage === 'en'"></div>
             </div>
           </div>
         </div>
@@ -123,7 +123,8 @@ export default {
 
 <style scoped>
 .language-option {
-  padding: 16px;
+  padding: 16px 0;
+  width: 140px;
   border: 2px solid #e5e7eb;
   border-radius: 8px;
   cursor: pointer;

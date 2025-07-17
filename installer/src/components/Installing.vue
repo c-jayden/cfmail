@@ -211,11 +211,6 @@ export default {
             "C:\\Users\\%USERNAME%\\AppData\\Local\\CFMail",
           install_scope: globalConfig.install_scope || "user",
           language: globalConfig.language || "zh",
-          create_desktop_shortcut:
-            globalConfig.create_desktop_shortcut !== false,
-          create_start_menu_shortcut:
-            globalConfig.create_start_menu_shortcut !== false,
-          add_to_path: globalConfig.add_to_path !== false,
         };
 
         installPath.value = config.install_path;

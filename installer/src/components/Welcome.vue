@@ -35,7 +35,7 @@
                 class="w-5 h-5 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
               >
                 <svg
-                  class="w-3 h-3 text-green-600"
+                  class="w-4 h-4 text-green-600"
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
