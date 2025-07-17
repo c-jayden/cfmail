@@ -13,7 +13,33 @@ edition = "2021"
 tauri-build = { version = "1.5", features = [] }
 
 [dependencies]
-tauri = { version = "1.5", features = [ "window-close", "window-show", "window-minimize", "window-unminimize", "window-hide", "window-maximize", "window-unmaximize", "window-start-dragging", "fs-rename-file", "fs-copy-file", "dialog-save", "fs-remove-dir", "fs-read-file", "fs-exists", "dialog-confirm", "process-exit", "fs-create-dir", "fs-write-file", "fs-read-dir", "dialog-message", "fs-remove-file", "dialog-open", "os-all", "dialog-ask", "path-all", "process-relaunch",
+tauri = { version = "1.5", features = [
+    "window-close",
+    "window-show",
+    "window-minimize",
+    "window-unminimize",
+    "window-hide",
+    "window-maximize",
+    "window-unmaximize",
+    "window-start-dragging",
+    "fs-rename-file",
+    "fs-copy-file",
+    "dialog-save",
+    "fs-remove-dir",
+    "fs-read-file",
+    "fs-exists",
+    "dialog-confirm",
+    "process-exit",
+    "fs-create-dir",
+    "fs-write-file",
+    "fs-read-dir",
+    "dialog-message",
+    "fs-remove-file",
+    "dialog-open",
+    "os-all",
+    "dialog-ask",
+    "path-all",
+    "process-relaunch",
     "shell-execute",
     "shell-sidecar",
     "shell-open",
@@ -24,6 +50,7 @@ tokio = { version = "1.0", features = ["full"] }
 anyhow = "1.0"
 dirs = "5.0"
 zip = "0.6"
+chrono = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 winapi = { version = "0.3", features = [

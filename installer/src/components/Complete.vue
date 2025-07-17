@@ -23,8 +23,10 @@
 
       <!-- 标题和描述 -->
       <div class="text-left">
-        <h2 class="text-xl font-bold text-gray-800">安装完成！</h2>
-        <p class="text-sm text-gray-600">CFMail 已成功安装到您的计算机上</p>
+        <h2 class="text-xl font-bold text-gray-800">
+          {{ $t("complete.title") }}！
+        </h2>
+        <p class="text-sm text-gray-600">{{ $t("complete.subtitle") }}</p>
       </div>
     </div>
 
@@ -44,24 +46,28 @@
             d="M13 10V3L4 14h7v7l9-11h-7z"
           ></path>
         </svg>
-        快速启动
+        {{ $t("complete.quickStart") }}
       </h3>
 
       <div class="space-y-3">
         <div class="bg-white rounded-lg p-3 border border-blue-100">
           <p class="text-sm text-gray-700 mb-2">
-            <strong>CFMail</strong> 已添加到系统 PATH，您可以在任何位置使用：
+            {{ $t("complete.pathAdded") }}
           </p>
 
           <div class="bg-gray-900 rounded-lg p-2 font-mono text-sm">
-            <div class="text-gray-400 text-xs"># 首次使用建议先初始化配置</div>
+            <div class="text-gray-400 text-xs">
+              # {{ $t("complete.initComment") }}
+            </div>
             <div class="text-green-400 mb-1">
               <span class="text-gray-500 mr-2">$</span>
               <span>cfmail</span>
               <span class="text-gray-50"> init</span>
             </div>
             <div class="h-3"></div>
-            <div class="text-gray-400 text-xs"># 查看所有可用命令</div>
+            <div class="text-gray-400 text-xs">
+              # {{ $t("complete.helpComment") }}
+            </div>
             <div class="text-green-400 mb-1">
               <span class="text-gray-500 mr-2">$</span>
               <span>cfmail</span>
@@ -72,8 +78,8 @@
 
         <div class="bg-blue-50 rounded-lg px-2 py-1">
           <p class="text-xs text-blue-700">
-            💡 <strong>提示：</strong> 重新打开命令提示符以确保 PATH
-            环境变量生效
+            💡 <strong>{{ $t("complete.tip") }}：</strong>
+            {{ $t("complete.restartTip") }}
           </p>
         </div>
       </div>
@@ -82,7 +88,9 @@
     <!-- 底部按钮 - 紧凑布局 -->
     <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-200">
       <div class="flex justify-end items-center gap-4">
-        <button @click="finish" class="btn btn-success">完成</button>
+        <button @click="finish" class="btn btn-success">
+          {{ $t("common.complete") }}
+        </button>
       </div>
     </div>
   </div>

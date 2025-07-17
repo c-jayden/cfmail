@@ -2,8 +2,10 @@
   <div class="flex flex-col h-full">
     <!-- 标题 -->
     <div class="mb-3 text-center">
-      <h2 class="text-xl font-bold text-gray-800 mb-1">正在安装 CFMail</h2>
-      <p class="text-sm text-gray-600">请稍候，安装程序正在配置您的系统...</p>
+      <h2 class="text-xl font-bold text-gray-800 mb-1">
+        {{ $t("installing.title") }} CFMail
+      </h2>
+      <p class="text-sm text-gray-600">{{ $t("installing.subtitle") }}</p>
     </div>
 
     <!-- 主要内容区域 -->
@@ -47,7 +49,7 @@
               d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
             ></path>
           </svg>
-          安装步骤
+          {{ $t("installing.stepsTitle") }}
         </h3>
         <div class="space-y-2">
           <div
@@ -136,7 +138,7 @@
       class="absolute bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 flex justify-between"
     >
       <button v-if="isError" @click="goBack" class="btn btn-secondary">
-        返回
+        {{ $t("common.back") }}
       </button>
       <div v-else></div>
 
@@ -169,25 +171,45 @@
 import { ref, onMounted, onUnmounted } from "vue";
 import { invoke } from "@tauri-apps/api/tauri";
 import { listen } from "@tauri-apps/api/event";
+import { useInstallerStore } from "../stores/installer.js";
+import { useI18n } from "vue-i18n";
 
 export default {
   name: "Installing",
   setup() {
+    const store = useInstallerStore();
+    const { t } = useI18n();
     const progress = ref(0);
-    const currentStep = ref("准备安装...");
+    const currentStep = ref("");
     const currentMessage = ref("");
     const installPath = ref("");
-    const installScope = ref("用户安装");
+    const installScope = ref("");
     const isError = ref(false);
     const showDetails = ref(false);
     let unlisten = null;
 
     // 安装步骤列表 - 简化为4个步骤
     const installSteps = ref([
-      { key: "preparing", name: "准备安装环境", status: "pending" },
-      { key: "copying", name: "复制程序文件", status: "pending" },
-      { key: "environment", name: "配置环境变量", status: "pending" },
-      { key: "completed", name: "完成安装", status: "pending" },
+      {
+        key: "preparing",
+        name: t("installing.steps.preparing"),
+        status: "pending",
+      },
+      {
+        key: "copying",
+        name: t("installing.steps.copying"),
+        status: "pending",
+      },
+      {
+        key: "environment",
+        name: t("installing.steps.environment"),
+        status: "pending",
+      },
+      {
+        key: "completed",
+        name: t("installing.steps.completed"),
+        status: "pending",
+      },
     ]);
 
     // 更新步骤状态
@@ -201,21 +223,12 @@ export default {
     // 开始安装
     const startInstall = async () => {
       try {
-        // 获取安装配置
-        const globalConfig = window.installerApp?.installConfig?.value || {};
-
-        // 转换为Rust期望的格式
-        const config = {
-          install_path:
-            globalConfig.install_path ||
-            "C:\\Users\\%USERNAME%\\AppData\\Local\\CFMail",
-          install_scope: globalConfig.install_scope || "user",
-          language: globalConfig.language || "zh",
-        };
-
-        installPath.value = config.install_path;
+        // 从store获取安装配置
+        installPath.value = store.installConfig.install_path;
         installScope.value =
-          config.install_scope === "system" ? "系统安装" : "用户安装";
+          store.installConfig.install_scope === "system"
+            ? t("scope.system.title")
+            : t("scope.user.title");
 
         // 监听安装进度
         unlisten = await listen("install-progress", (event) => {
@@ -241,7 +254,8 @@ export default {
         });
 
         // 执行安装
-        await invoke("install_cfmail", { config });
+        store.startInstalling();
+        await store.performInstall();
 
         // 安装完成，跳转到完成页面
         setTimeout(() => {
@@ -252,7 +266,7 @@ export default {
       } catch (error) {
         console.error("安装失败:", error);
         isError.value = true;
-        currentStep.value = "安装失败";
+        currentStep.value = t("installing.failed");
         currentMessage.value = error.toString();
 
         // 将当前正在进行的步骤标记为失败
@@ -276,12 +290,12 @@ export default {
     // 获取步骤名称
     const getStepName = (step) => {
       const stepNames = {
-        preparing: "准备安装",
-        copying: "复制文件",
-        shortcuts: "创建快捷方式",
-        environment: "配置环境",
-        registry: "写入注册表",
-        completed: "安装完成",
+        preparing: t("installing.steps.preparing"),
+        copying: t("installing.steps.copying"),
+        shortcuts: t("installing.steps.shortcuts"),
+        environment: t("installing.steps.environment"),
+        registry: t("installing.steps.registry"),
+        completed: t("installing.steps.completed"),
       };
       return stepNames[step] || step;
     };
@@ -300,10 +314,10 @@ export default {
     // 获取步骤描述
     const getStepDescription = (stepKey) => {
       const descriptions = {
-        preparing: "检查系统环境",
-        copying: "复制可执行文件",
-        environment: "配置环境变量和快捷方式",
-        completed: "完成安装配置",
+        preparing: t("installing.stepDescriptions.preparing"),
+        copying: t("installing.stepDescriptions.copying"),
+        environment: t("installing.stepDescriptions.environment"),
+        completed: t("installing.stepDescriptions.completed"),
       };
       return descriptions[stepKey] || "";
     };
@@ -312,7 +326,7 @@ export default {
     const retryInstall = () => {
       isError.value = false;
       progress.value = 0;
-      currentStep.value = "准备安装...";
+      currentStep.value = t("installing.preparing");
       currentMessage.value = "";
 
       // 重置所有步骤状态
@@ -342,12 +356,6 @@ export default {
         return;
       }
 
-      console.log("window.installerApp:", window.installerApp);
-      console.log(
-        "window.installerApp?.exitApp:",
-        window.installerApp?.exitApp
-      );
-
       if (window.installerApp?.exitApp) {
         console.log("调用 exitApp");
         window.installerApp.exitApp();
@@ -356,7 +364,18 @@ export default {
       }
     };
 
-    onMounted(() => {
+    onMounted(async () => {
+      // 监听强制停止安装事件
+      await listen("force-stop-installation", () => {
+        isError.value = true;
+        currentStep.value = t("common.cancel");
+        currentMessage.value = t("installing.cancelled");
+        progress.value = 0;
+
+        // 这里可以添加清理逻辑
+        console.log("安装被强制停止");
+      });
+
       startInstall();
     });
 

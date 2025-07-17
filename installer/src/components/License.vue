@@ -67,33 +67,22 @@
 
 <script>
 import { ref, watch, onMounted } from "vue";
+import { useInstallerStore } from "../stores/installer.js";
 
 export default {
   name: "License",
   setup() {
-    const agreed = ref(false);
+    const store = useInstallerStore();
+    const agreed = ref(store.installConfig.licenseAgreed);
 
-    // 监听同意状态变化，更新全局配置
+    // 监听同意状态变化，更新store配置
     watch(agreed, (newValue) => {
-      if (window.installerApp) {
-        window.installerApp.installConfig.value.licenseAgreed = newValue;
-      }
+      store.agreeLicense(newValue);
     });
 
-    // 初始化时从全局配置读取状态
+    // 初始化时从store读取状态
     onMounted(() => {
-      // 如果全局配置中已经有许可协议状态，则使用它
-      if (
-        window.installerApp?.installConfig?.value?.licenseAgreed !== undefined
-      ) {
-        agreed.value = window.installerApp.installConfig.value.licenseAgreed;
-      } else {
-        // 首次进入时初始化为false
-        agreed.value = false;
-        if (window.installerApp) {
-          window.installerApp.installConfig.value.licenseAgreed = false;
-        }
-      }
+      agreed.value = store.installConfig.licenseAgreed;
     });
 
     return {

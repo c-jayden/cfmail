@@ -59,7 +59,7 @@
 
     <!-- 版本信息 -->
     <div class="text-center text-xs text-gray-400 py-2">
-      <p>版本 1.0.0 | CFMail Team</p>
+      <p>{{ $t("welcome.version") }} 1.0.0 | CFMail Team</p>
     </div>
   </div>
 </template>

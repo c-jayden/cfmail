@@ -76,23 +76,22 @@
 <script>
 import { ref, computed, watch, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
+import { useInstallerStore } from "../stores/installer.js";
 
 export default {
   name: "LanguageSelect",
   setup() {
-    const { locale, t } = useI18n();
-    const selectedLanguage = ref("zh"); // 默认中文
+    const { locale } = useI18n();
+    const store = useInstallerStore();
+    const selectedLanguage = ref(store.installConfig.language); // 从store获取默认语言
 
     // 当前显示语言（用于界面文本）
     const currentLang = computed(() => selectedLanguage.value);
 
-    // 初始化时从全局配置读取语言状态
+    // 初始化时从store读取语言状态
     onMounted(() => {
-      if (window.installerApp?.installConfig?.value?.language) {
-        const globalLang = window.installerApp.installConfig.value.language;
-        selectedLanguage.value = globalLang;
-        locale.value = globalLang;
-      }
+      selectedLanguage.value = store.installConfig.language;
+      locale.value = store.installConfig.language;
     });
 
     // 选择语言
@@ -100,10 +99,8 @@ export default {
       selectedLanguage.value = lang;
       locale.value = lang;
 
-      // 更新全局配置
-      if (window.installerApp) {
-        window.installerApp.installConfig.value.language = lang;
-      }
+      // 更新store配置
+      store.setLanguage(lang);
     };
 
     // 监听语言变化，更新界面

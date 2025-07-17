@@ -80,13 +80,15 @@ import { ref, onMounted, watch } from "vue";
 import { invoke } from "@tauri-apps/api/tauri";
 import { open } from "@tauri-apps/api/dialog";
 import { useI18n } from "vue-i18n";
+import { useInstallerStore } from "../stores/installer.js";
 
 export default {
   name: "InstallPath",
   setup() {
     const { t } = useI18n();
-    const installPath = ref("");
-    const addToPath = ref(true); // 始终为true，命令行工具必需
+    const store = useInstallerStore();
+    const installPath = ref(store.installConfig.install_path);
+    const addToPath = ref(store.installConfig.addToPath); // 始终为true，命令行工具必需
     const diskSpace = ref(null);
     const isValidPath = ref(true);
     const hasWritePermission = ref(true);
@@ -181,39 +183,34 @@ export default {
     // 监听路径变化
     watch(installPath, (newPath) => {
       validatePath(newPath);
-
-      // 更新全局配置
-      if (window.installerApp) {
-        window.installerApp.installConfig.value.install_path = newPath;
-        window.installerApp.installConfig.value.addToPath = addToPath.value;
-      }
+      // 更新store配置
+      store.setInstallPath(newPath);
     });
 
     // 监听验证状态变化
     watch([isValidPath, hasWritePermission], ([valid, permission]) => {
-      if (window.installerApp) {
-        window.installerApp.installConfig.value.isValidPath = valid;
-        window.installerApp.installConfig.value.hasWritePermission = permission;
-      }
+      // 更新store中的验证状态
+      store.installConfig.isValidPath = valid;
+      store.installConfig.hasWritePermission = permission;
     });
 
     // 监听选项变化
     watch([addToPath], () => {
-      if (window.installerApp) {
-        window.installerApp.installConfig.value.addToPath = addToPath.value;
-      }
+      // 更新store配置
+      store.installConfig.addToPath = addToPath.value;
     });
 
     // 初始化
     onMounted(async () => {
-      try {
-        const scope =
-          window.installerApp?.installConfig?.value?.install_scope || "user";
-        const defaultPath = await invoke("get_default_install_path", { scope });
-        installPath.value = defaultPath;
-      } catch (error) {
-        console.error("Failed to get default install path:", error);
-        installPath.value = "C:\\Users\\%USERNAME%\\AppData\\Local\\CFMail";
+      // 如果store中没有路径，获取默认路径
+      if (!store.installConfig.install_path) {
+        await store.getDefaultInstallPath();
+      }
+      installPath.value = store.installConfig.install_path;
+
+      // 初始化时验证路径并获取磁盘空间
+      if (installPath.value) {
+        await validatePath(installPath.value);
       }
     });
 

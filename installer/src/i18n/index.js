@@ -34,6 +34,7 @@ const zh = {
     title: "欢迎使用 CFMail",
     subtitle: "CFMail 是一个强大的 Cloudflare 邮箱别名生成器",
     description: "这个安装向导将引导您完成 CFMail 的安装过程。",
+    version: "版本",
     features: {
       title: "主要功能：",
       items: [
@@ -103,18 +104,37 @@ const zh = {
   },
   installing: {
     title: "正在安装",
-    subtitle: "请稍候，正在安装 CFMail...",
+    subtitle: "请稍候，安装程序正在配置您的系统...",
+    cancelled: "安装已被用户取消",
+    failed: "安装失败",
+    preparing: "准备安装...",
+    stepsTitle: "安装步骤",
     steps: {
+      preparing: "准备安装环境",
+      copying: "复制程序文件",
+      environment: "配置环境变量",
+      completed: "完成安装",
       extracting: "正在解压文件...",
-      copying: "正在复制文件...",
       shortcuts: "正在创建快捷方式...",
       registry: "正在更新注册表...",
       cleanup: "正在清理临时文件...",
     },
+    stepDescriptions: {
+      preparing: "检查系统环境",
+      copying: "复制可执行文件",
+      environment: "配置环境变量和快捷方式",
+      completed: "完成安装配置",
+    },
   },
   complete: {
     title: "安装完成",
-    subtitle: "CFMail 已成功安装到您的计算机",
+    subtitle: "CFMail 已成功安装到您的计算机上",
+    quickStart: "快速启动",
+    pathAdded: "CFMail 已添加到系统 PATH，您可以在任何位置使用：",
+    initComment: "首次使用建议先初始化配置",
+    helpComment: "查看所有可用命令",
+    tip: "提示",
+    restartTip: "重新打开命令提示符以确保 PATH 环境变量生效",
     launch: "立即启动 CFMail",
     finish: "完成",
   },
@@ -130,6 +150,20 @@ const zh = {
       message: "确定要取消安装吗？",
       cancel: "继续安装",
       confirm: "取消安装",
+    },
+    forceClose: {
+      title: "警告",
+      installing: "安装正在进行中，强制关闭可能导致系统不稳定。确定要退出吗？",
+      uninstalling:
+        "卸载正在进行中，强制关闭可能导致系统状态不一致。确定要退出吗？",
+      confirm: "强制退出",
+      cancel: "取消",
+    },
+    directoryNotEmpty: {
+      title: "确认安装",
+      message: "安装目录不为空，继续安装可能会覆盖现有文件。\n\n是否继续安装？",
+      confirm: "继续安装",
+      cancel: "取消",
     },
   },
 };
@@ -169,6 +203,7 @@ const en = {
     subtitle: "CFMail is a powerful Cloudflare email alias generator",
     description:
       "This installation wizard will guide you through the CFMail installation process.",
+    version: "Version",
     features: {
       title: "Key Features:",
       items: [
@@ -251,18 +286,38 @@ SOFTWARE.`,
   },
   installing: {
     title: "Installing",
-    subtitle: "Please wait, installing CFMail...",
+    subtitle: "Please wait, the installer is configuring your system...",
+    cancelled: "Installation cancelled by user",
+    failed: "Installation Failed",
+    preparing: "Preparing installation...",
+    stepsTitle: "Installation Steps",
     steps: {
+      preparing: "Preparing installation environment",
+      copying: "Copying program files",
+      environment: "Configuring environment variables",
+      completed: "Installation completed",
       extracting: "Extracting files...",
-      copying: "Copying files...",
       shortcuts: "Creating shortcuts...",
       registry: "Updating registry...",
       cleanup: "Cleaning up temporary files...",
+    },
+    stepDescriptions: {
+      preparing: "Checking system environment",
+      copying: "Copying executable files",
+      environment: "Configuring environment variables and shortcuts",
+      completed: "Completing installation configuration",
     },
   },
   complete: {
     title: "Installation Complete",
     subtitle: "CFMail has been successfully installed on your computer",
+    quickStart: "Quick Start",
+    pathAdded: "CFMail has been added to system PATH, you can use it anywhere:",
+    initComment: "Recommended to initialize configuration first",
+    helpComment: "View all available commands",
+    tip: "Tip",
+    restartTip:
+      "Restart command prompt to ensure PATH environment variable takes effect",
     launch: "Launch CFMail now",
     finish: "Finish",
   },
@@ -278,6 +333,22 @@ SOFTWARE.`,
       message: "Are you sure you want to cancel the installation?",
       cancel: "Continue Installation",
       confirm: "Cancel Installation",
+    },
+    forceClose: {
+      title: "Warning",
+      installing:
+        "Installation is in progress, force closing may cause system instability. Are you sure you want to exit?",
+      uninstalling:
+        "Uninstallation is in progress, force closing may cause system state inconsistency. Are you sure you want to exit?",
+      confirm: "Force Exit",
+      cancel: "Cancel",
+    },
+    directoryNotEmpty: {
+      title: "Confirm Installation",
+      message:
+        "Installation directory is not empty, continuing installation may overwrite existing files.\n\nDo you want to continue installation?",
+      confirm: "Continue Installation",
+      cancel: "Cancel",
     },
   },
 };
