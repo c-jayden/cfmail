@@ -29,16 +29,44 @@
 
 ## 安装
 
-### 预编译二进制文件
+### 预编译二进制文件（推荐）
 
-从[发布页面](https://github.com/c-jayden/cfmail/releases)下载适用于您操作系统的最新版本。
+从 [GitHub Releases](https://github.com/c-jayden/cfmail/releases) 下载对应系统的压缩包并加入 `PATH`：
+
+**macOS（Apple Silicon / Intel）**
+```bash
+tar -xzf cfmail-v0.1.0-macos-arm64.tar.gz   # Intel 芯片请替换为 macos-x64
+sudo mv cfmail-v0.1.0-macos-arm64/cfmail /usr/local/bin/
+xattr -d com.apple.quarantine /usr/local/bin/cfmail  # 首次运行如被 Gatekeeper 拦截
+cfmail init
+```
+
+**Linux（x64）**
+```bash
+tar -xzf cfmail-v0.1.0-linux-x64.tar.gz
+sudo mv cfmail-v0.1.0-linux-x64/cfmail /usr/local/bin/
+cfmail init
+```
+
+**Windows（x64，PowerShell）**
+```powershell
+Expand-Archive cfmail-v0.1.0-windows-x64.zip -DestinationPath "$env:LOCALAPPDATA\cfmail"
+# 将 %LOCALAPPDATA%\cfmail\cfmail-v0.1.0-windows-x64 加入系统环境变量 PATH 后即可使用
+cfmail init
+```
+
+### 使用 Cargo 安装
+
+```bash
+cargo install --git https://github.com/c-jayden/cfmail
+```
 
 ### 跨平台支持
 
-CFMAIL支持以下平台：
-- Windows (x86_64)
-- macOS (x86_64)
-- Linux (x86_64)
+CFMAIL 支持以下平台：
+- Windows (`x86_64`)
+- macOS (`arm64` Apple Silicon / `x86_64` Intel)
+- Linux (`x86_64`)
 
 ### 从源码构建
 

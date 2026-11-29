@@ -196,7 +196,9 @@ jobs:
             '',
             '> [!NOTE]',
             `> - **完整性校验**：下载包对应校验值见 [\`SHA256SUMS.txt\`](${base}/SHA256SUMS.txt)。`,
-            '> - **快速上手**：解压后运行 `cfmail --help` 查看全部命令；配置文件默认读取 `~/.config/cfmail/config.toml` 或当前目录 `config.toml`。',
+            '> - **快速安装（macOS / Linux）**：解压后执行 `sudo mv cfmail /usr/local/bin/`（macOS 首次拦截可执行 `xattr -d com.apple.quarantine /usr/local/bin/cfmail`），然后运行 `cfmail init`。',
+            '> - **快速安装（Windows）**：解压后将 `cfmail.exe` 所在目录加入系统 `PATH`，运行 `cfmail init` 生成配置。',
+            '> - **Cargo 源码安装**：`cargo install --git https://github.com/c-jayden/cfmail`。',
             '',
           ].join('\n');
 
