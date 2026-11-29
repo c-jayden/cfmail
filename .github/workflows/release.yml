@@ -3,108 +3,219 @@ name: Release
 on:
   push:
     tags:
-      - "v*" # 当推送带有v开头的标签时触发，例如v0.1.0
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Create the GitHub Release as a draft."
+        required: false
+        default: true
+        type: boolean
+      prerelease:
+        description: "Mark the GitHub Release as a prerelease."
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   build:
-    name: Build ${{ matrix.os }}
+    name: Build (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - label: Linux x64
+            os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
-            artifact_name: cfmail
-            asset_name: cfmail-linux-amd64
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            artifact_name: cfmail.exe
-            asset_name: cfmail-windows-amd64.exe
-          - os: macos-latest
+            archive_ext: tar.gz
+            asset_slug: linux-x64
+            bin_name: cfmail
+          - label: macOS Apple Silicon
+            os: macos-latest
+            target: aarch64-apple-darwin
+            archive_ext: tar.gz
+            asset_slug: macos-arm64
+            bin_name: cfmail
+          - label: macOS Intel
+            os: macos-latest
             target: x86_64-apple-darwin
-            artifact_name: cfmail
-            asset_name: cfmail-macos-amd64
+            archive_ext: tar.gz
+            asset_slug: macos-x64
+            bin_name: cfmail
+          - label: Windows x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive_ext: zip
+            asset_slug: windows-x64
+            bin_name: cfmail.exe
 
     steps:
-      - uses: actions/checkout@v3
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: actions-rs/toolchain@v1
-        with:
-          toolchain: stable
-          profile: minimal
-          override: true
-          target: ${{ matrix.target }}
-
-      - name: Build release binary
-        uses: actions-rs/cargo@v1
-        with:
-          command: build
-          args: --release --target ${{ matrix.target }}
-
-      - name: Prepare binary
+      - name: Read version
         shell: bash
         run: |
-          mkdir -p release
-          if [ "${{ matrix.os }}" = "windows-latest" ]; then
-            cp target/${{ matrix.target }}/release/cfmail.exe release/${{ matrix.asset_name }}
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not determine version from Cargo.toml"
+            exit 1
+          fi
+          tag="v${version}"
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && [ "${GITHUB_REF_NAME}" != "${tag}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match Cargo.toml (${tag})"
+            exit 1
+          fi
+          echo "APP_VERSION=${version}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=${tag}" >> "$GITHUB_ENV"
+
+      - name: Install Linux system dependencies
+        if: startsWith(matrix.os, 'ubuntu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev libxcb-shape0-dev libxcb-xfixes0-dev
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Package release archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg_dir="dist/cfmail-${TAG_NAME}-${{ matrix.asset_slug }}"
+          mkdir -p "$pkg_dir" release-assets
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin_name }}" "$pkg_dir/"
+          cp README.md LICENSE "$pkg_dir/"
+
+          asset="cfmail-${TAG_NAME}-${{ matrix.asset_slug }}.${{ matrix.archive_ext }}"
+          if [ "${{ matrix.archive_ext }}" = "zip" ]; then
+            (cd dist && 7z a "../release-assets/${asset}" "$(basename "$pkg_dir")")
           else
-            cp target/${{ matrix.target }}/release/cfmail release/${{ matrix.asset_name }}
-            chmod +x release/${{ matrix.asset_name }}
+            chmod +x "$pkg_dir/${{ matrix.bin_name }}"
+            tar -czf "release-assets/${asset}" -C dist "$(basename "$pkg_dir")"
           fi
 
-      - name: Upload binary to release
-        uses: svenstaro/upload-release-action@v2
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: release/${{ matrix.asset_name }}
-          asset_name: ${{ matrix.asset_name }}
-          tag: ${{ github.ref }}
-          overwrite: true
+          name: cfmail-${{ matrix.asset_slug }}
+          path: release-assets/*
+          if-no-files-found: error
 
-  # 可选：制作一个合并压缩包，包含所有平台的二进制文件和说明
-  package:
-    name: Package release files
+  release:
+    name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Create release directory
-        run: mkdir -p release
-
-      - name: Copy README and config example
-        run: |
-          cp README.md release/
-          cp config.toml release/config.toml.example
-
-      - name: Create config instructions
-        run: |
-          cat > release/INSTALL.md << 'EOL'
-          # CFMail 安装指南
-
-          1. 下载对应您操作系统的可执行文件
-          2. 将可执行文件放置在您想要的目录中
-          3. 复制 `config.toml.example` 为 `config.toml`，并按照您的情况修改配置
-          4. 运行程序: `./cfmail --help` 查看使用方法
-
-          ## 配置位置
-
-          配置文件可以存放在以下位置:
-          - 当前目录下的 `config.toml`
-          - `~/.config/cfmail/config.toml`
-          EOL
-
-      - name: Create release ZIP
-        run: |
-          cd release
-          zip -r ../cfmail-release.zip *
-
-      - name: Upload ZIP to release
-        uses: svenstaro/upload-release-action@v2
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: cfmail-release.zip
-          asset_name: cfmail-release.zip
-          tag: ${{ github.ref }}
-          overwrite: true
+          fetch-depth: 0
+
+      - name: Read version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
+          echo "APP_VERSION=${version}" >> "$GITHUB_ENV"
+          echo "TAG_NAME=v${version}" >> "$GITHUB_ENV"
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cfmail-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          (cd release-assets && sha256sum cfmail-* > SHA256SUMS.txt)
+
+      - name: Generate release notes
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const version = process.env.APP_VERSION;
+          const tag = process.env.TAG_NAME;
+          const repo = process.env.GITHUB_REPOSITORY;
+
+          let section = '';
+          if (fs.existsSync('CHANGELOG.md')) {
+            const lines = fs.readFileSync('CHANGELOG.md', 'utf8').split(/\r?\n/);
+            let capturing = false;
+            const buf = [];
+            for (const line of lines) {
+              if (/^##\s+/.test(line)) {
+                if (capturing) break;
+                const re = new RegExp(`^##\\s+\\[?v?${version.replace(/\./g, '\\.')}\\]?(?:\\b|\\s|$)`);
+                if (re.test(line)) capturing = true;
+                continue;
+              }
+              if (capturing) buf.push(line);
+            }
+            section = buf.join('\n').trim();
+          }
+          if (!section) {
+            section = '- 本次更新详情见 [CHANGELOG.md](./CHANGELOG.md)。';
+          }
+
+          const base = `https://github.com/${repo}/releases/download/${tag}`;
+          const body = [
+            `## CFMail ${tag}`,
+            '',
+            section,
+            '',
+            '---',
+            '',
+            '### 📦 下载安装',
+            '',
+            '| 平台 | 架构 | 下载包 |',
+            '| :--- | :--- | :--- |',
+            `| **Windows** | x64 | [\`cfmail-${tag}-windows-x64.zip\`](${base}/cfmail-${tag}-windows-x64.zip) |`,
+            `| **macOS** | Apple Silicon (arm64) | [\`cfmail-${tag}-macos-arm64.tar.gz\`](${base}/cfmail-${tag}-macos-arm64.tar.gz) |`,
+            `| **macOS** | Intel (x64) | [\`cfmail-${tag}-macos-x64.tar.gz\`](${base}/cfmail-${tag}-macos-x64.tar.gz) |`,
+            `| **Linux** | x64 | [\`cfmail-${tag}-linux-x64.tar.gz\`](${base}/cfmail-${tag}-linux-x64.tar.gz) |`,
+            '',
+            '> [!NOTE]',
+            `> - **完整性校验**：下载包对应校验值见 [\`SHA256SUMS.txt\`](${base}/SHA256SUMS.txt)。`,
+            '> - **快速上手**：解压后运行 `cfmail --help` 查看全部命令；配置文件默认读取 `~/.config/cfmail/config.toml` 或当前目录 `config.toml`。',
+            '',
+          ].join('\n');
+
+          fs.writeFileSync('release-body.md', body, 'utf8');
+          NODE
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
+          RELEASE_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.prerelease }}
+        run: |
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release edit "$TAG_NAME" --title "CFMail $TAG_NAME" --notes-file release-body.md
+          else
+            args=(release create "$TAG_NAME" --title "CFMail $TAG_NAME" --notes-file release-body.md)
+            if [ "$RELEASE_DRAFT" = "true" ]; then args+=(--draft); fi
+            if [ "$RELEASE_PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+            gh "${args[@]}"
+          fi
+          gh release upload "$TAG_NAME" release-assets/* --clobber
